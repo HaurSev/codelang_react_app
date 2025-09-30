@@ -1,0 +1,220 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
+import { useCreateQuestionMutation } from '../store/api/apiSlice';
+import {
+  Box,
+  Typography,
+  Card,
+  CardContent,
+  Button,
+  TextField,
+  CircularProgress,
+  Alert,
+  Paper,
+} from '@mui/material';
+import {
+  Save as SaveIcon,
+} from '@mui/icons-material';
+
+const CreateQuestion: React.FC = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [formData, setFormData] = useState({
+    title: '',
+    content: '',
+    attachedCode: ''
+  });
+  const [errors, setErrors] = useState<string[]>([]);
+  
+  const [createQuestion, { isLoading }] = useCreateQuestionMutation();
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+    if (errors.length > 0) {
+      setErrors([]);
+    }
+  };
+
+
+  const validateForm = () => {
+    const newErrors: string[] = [];
+    
+    if (!formData.title.trim()) {
+      newErrors.push('Title is required');
+    } else if (formData.title.length < 10) {
+      newErrors.push('Title must be at least 10 characters long');
+    }
+    
+    if (!formData.content.trim()) {
+      newErrors.push('Question content is required');
+    } else if (formData.content.length < 20) {
+      newErrors.push('Question content must be at least 20 characters long');
+    }
+    
+    
+    return newErrors;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!user) {
+      setErrors(['You must be logged in to ask a question']);
+      return;
+    }
+    
+    const validationErrors = validateForm();
+    if (validationErrors.length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+
+    try {
+      const response = await createQuestion({
+        title: formData.title,
+        description: formData.content,
+        attachedCode: formData.attachedCode || undefined,
+      }).unwrap();
+      
+      console.log('Question created:', response.data);
+      navigate('/questions');
+    } catch (error) {
+      console.error('Error creating question:', error);
+      setErrors(['An error occurred while creating the question. Please try again.']);
+    }
+  };
+
+  const handleCancel = () => {
+    navigate('/questions');
+  };
+
+  if (!user) {
+    return (
+      <Box maxWidth="lg" mx="auto" textAlign="center" py={12}>
+        <Typography variant="h4" gutterBottom>
+          Please log in to ask a question
+        </Typography>
+      </Box>
+    );
+  }
+
+  return (
+    <Box maxWidth="lg" mx="auto">
+      <Box mb={4}>
+        <Typography variant="h3" component="h1" gutterBottom sx={{ fontWeight: 'bold' }}>
+          Ask a Question
+        </Typography>
+        <Typography variant="h6" color="text.secondary">
+          Get help from the developer community
+        </Typography>
+      </Box>
+
+      <Box component="form" onSubmit={handleSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        {errors.length > 0 && (
+          <Alert severity="error">
+            {errors.map((error, index) => (
+              <div key={index}>{error}</div>
+            ))}
+          </Alert>
+        )}
+
+       
+        <Card elevation={1}>
+          <CardContent>
+            <Typography variant="h6" component="label" gutterBottom sx={{ fontWeight: 600 }}>
+              Question Title
+            </Typography>
+            <TextField
+              fullWidth
+              id="title"
+              name="title"
+              value={formData.title}
+              onChange={handleChange}
+              placeholder="What's your question? Be specific and descriptive."
+              variant="outlined"
+              sx={{ mb: 1 }}
+            />
+            <Typography variant="body2" color="text.secondary">
+              Be specific and descriptive. A good title helps others understand your question.
+            </Typography>
+          </CardContent>
+        </Card>
+
+       
+        <Card elevation={1}>
+          <CardContent>
+            <Typography variant="h6" component="label" gutterBottom sx={{ fontWeight: 600 }}>
+              Question Details
+            </Typography>
+            <TextField
+              fullWidth
+              id="content"
+              name="content"
+              value={formData.content}
+              onChange={handleChange}
+              placeholder="Provide details about your question. Include any relevant code, error messages, or context that might help others understand and answer your question."
+              multiline
+              rows={8}
+              variant="outlined"
+              sx={{ mb: 1 }}
+            />
+            <Typography variant="body2" color="text.secondary">
+              Include relevant details, code snippets, error messages, or any context that helps explain your question.
+            </Typography>
+          </CardContent>
+        </Card>
+
+
+       
+        <Paper elevation={0} sx={{ p: 3, bgcolor: 'primary.light', color: 'primary.contrastText' }}>
+          <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
+            Question Guidelines
+          </Typography>
+          <Box component="ul" sx={{ m: 0, pl: 2 }}>
+            <Typography component="li" variant="body2" sx={{ mb: 0.5 }}>
+              Be specific and provide enough context
+            </Typography>
+            <Typography component="li" variant="body2" sx={{ mb: 0.5 }}>
+              Include relevant code snippets if applicable
+            </Typography>
+            <Typography component="li" variant="body2" sx={{ mb: 0.5 }}>
+              Mention what you've already tried
+            </Typography>
+            <Typography component="li" variant="body2" sx={{ mb: 0.5 }}>
+              Use clear and descriptive language
+            </Typography>
+          </Box>
+        </Paper>
+
+      
+        <Box display="flex" justifyContent="space-between" alignItems="center">
+          <Button
+            type="button"
+            onClick={handleCancel}
+            variant="outlined"
+            size="large"
+          >
+            Cancel
+          </Button>
+          
+          <Button
+            type="submit"
+            disabled={isLoading}
+            variant="contained"
+            startIcon={isLoading ? <CircularProgress size={16} /> : <SaveIcon />}
+            size="large"
+          >
+            {isLoading ? 'Posting Question...' : 'Post Question'}
+          </Button>
+        </Box>
+      </Box>
+    </Box>
+  );
+};
+
+export { CreateQuestion };

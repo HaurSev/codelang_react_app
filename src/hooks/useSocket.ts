@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
 
 interface UseSocketReturn {
@@ -26,12 +26,10 @@ export const useSocket = (url?: string): UseSocketReturn => {
 
     
     newSocket.on('connect', () => {
-      console.log('WebSocket connected:', newSocket.id);
       setIsConnected(true);
     });
 
-    newSocket.on('disconnect', (reason) => {
-      console.log('WebSocket disconnected:', reason);
+    newSocket.on('disconnect', () => {
       setIsConnected(false);
     });
 
@@ -50,23 +48,23 @@ export const useSocket = (url?: string): UseSocketReturn => {
     };
   }, [url]);
 
-  const emit = (event: string, data: unknown) => {
+  const emit = useCallback((event: string, data: unknown) => {
     if (socket) {
       socket.emit(event, data);
     }
-  };
+  }, [socket]);
 
-  const on = (event: string, callback: (data: unknown) => void) => {
+  const on = useCallback((event: string, callback: (data: unknown) => void) => {
     if (socket) {
       socket.on(event, callback);
     }
-  };
+  }, [socket]);
 
-  const off = (event: string, callback?: (data: unknown) => void) => {
+  const off = useCallback((event: string, callback?: (data: unknown) => void) => {
     if (socket) {
       socket.off(event, callback);
     }
-  };
+  }, [socket]);
 
   return {
     socket,

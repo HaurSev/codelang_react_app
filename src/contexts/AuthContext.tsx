@@ -1,5 +1,6 @@
 import React, { useState, useEffect, type ReactNode } from 'react';
 import { AuthContext, type User, type AuthContextType } from './AuthContextTypes';
+import { API_ENDPOINTS } from '../constants';
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -10,18 +11,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Check authentication status on app load
     const checkAuth = async () => {
       try {
-        const response = await fetch('http://localhost:3000/api/auth', {
-          credentials: 'include', // Include cookies
+        const response = await fetch(`http://localhost:3000/api${API_ENDPOINTS.AUTH}`, {
+          credentials: 'include',
         });
         
-        // Check if response is HTML (404 error page)
         const contentType = response.headers.get('content-type');
         if (!contentType || !contentType.includes('application/json')) {
-          console.log('API server not available, using localStorage fallback');
-          // Fallback to localStorage
           const savedUser = localStorage.getItem('user');
           if (savedUser) {
             try {
@@ -49,8 +46,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             setUser(user);
             localStorage.setItem('user', JSON.stringify(user));
           }
+        } else if (response.status === 401) {
+          localStorage.removeItem('user');
+          setUser(null);
         } else {
-          // If auth check fails, try to load from localStorage as fallback
           const savedUser = localStorage.getItem('user');
           if (savedUser) {
             try {
@@ -62,7 +61,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
       } catch (error) {
         console.error('Auth check error:', error);
-        // Fallback to localStorage
         const savedUser = localStorage.getItem('user');
         if (savedUser) {
           try {
@@ -82,15 +80,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const login = async (username: string, password: string): Promise<boolean> => {
     setIsLoading(true);
     try {
-      console.log('Attempting login for username:', username);
       
-      // Use the proper login endpoint
-      const response = await fetch('http://localhost:3000/api/auth/login', {
+      const response = await fetch(`http://localhost:3000/api${API_ENDPOINTS.LOGIN}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        credentials: 'include', // Include cookies for JWT token
+        credentials: 'include',
         body: JSON.stringify({ username, password }),
       });
       
@@ -102,27 +98,23 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
       
       const data = await response.json();
-      console.log('Login API response:', data);
       
       if (response.ok && data?.data) {
-        // Convert API user to our User interface
         const user: User = {
           id: data.data.id,
           username: data.data.username,
           email: `${data.data.username}@example.com`,
           createdAt: new Date().toISOString(),
-          postsCount: 0, // Not available in login response
-          commentsCount: 0, // Not available in login response
-          likesReceived: 0 // Not available in login response
+          postsCount: 0,
+          commentsCount: 0,
+          likesReceived: 0
         };
         
-        console.log('Login successful, setting user:', user);
         setUser(user);
         localStorage.setItem('user', JSON.stringify(user));
         setIsLoading(false);
         return true;
       } else {
-        console.log('Login failed:', data.message || 'Invalid credentials');
         setIsLoading(false);
         return false;
       }
@@ -136,17 +128,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const register = async (username: string, password: string, confirmPassword: string): Promise<boolean> => {
     setIsLoading(true);
     try {
-      console.log('Attempting registration for username:', username);
       
-      // Validate password confirmation
       if (password !== confirmPassword) {
-        console.log('Registration failed: passwords do not match');
         setIsLoading(false);
         return false;
       }
       
-      // Use the proper register endpoint
-      const response = await fetch('http://localhost:3000/api/register', {
+      const response = await fetch(`http://localhost:3000/api${API_ENDPOINTS.REGISTER}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -154,7 +142,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         body: JSON.stringify({ username, password }),
       });
       
-      // Check if response is HTML (404 error page)
       const contentType = response.headers.get('content-type');
       if (!contentType || !contentType.includes('application/json')) {
         console.error('API server not available - received HTML response');
@@ -163,14 +150,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
       
       const data = await response.json();
-      console.log('Register API response:', data);
       
       if (response.ok && data?.data) {
-        console.log('Registration successful');
         setIsLoading(false);
         return true;
       } else {
-        console.log('Registration failed:', data.message || 'Registration failed');
         setIsLoading(false);
         return false;
       }
@@ -183,15 +167,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const logout = async () => {
     try {
-      // Call logout endpoint to clear server-side session
       await fetch('http://localhost:3000/api/auth/logout', {
         method: 'POST',
-        credentials: 'include', // Include cookies
+        credentials: 'include',
       });
     } catch (error) {
       console.error('Logout error:', error);
     } finally {
-      // Always clear local state
       setUser(null);
       localStorage.removeItem('user');
     }

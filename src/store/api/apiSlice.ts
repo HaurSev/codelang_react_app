@@ -1,4 +1,28 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
+import type {
+  CreateSnippetRequest,
+  CreateSnippetResponse,
+  CreateQuestionRequest,
+  CreateQuestionResponse,
+  CreateAnswerRequest,
+  CreateAnswerResponse,
+  CreateCommentRequest,
+  CreateCommentResponse,
+  CreateMarkRequest,
+  CreateMarkResponse,
+  GetUsersResponse,
+  GetSnippetsResponse,
+  GetQuestionsResponse,
+  GetAnswersResponse,
+  GetCommentsResponse,
+  GetUserStatisticResponse,
+  LoginRequest,
+  LoginResponse,
+  RegisterRequest,
+  RegisterResponse,
+  AuthResponse,
+} from '../../types/api';
+import { API_ENDPOINTS } from '../../constants';
 
 const API_BASE_URL = 'http://localhost:3000/api';
 
@@ -98,15 +122,6 @@ export interface Answer {
   question_title?: string;
 }
 
-export interface Comment {
-  id: string;
-  content: string;
-  user: {
-    id: string;
-    username: string;
-    role: string;
-  };
-}
 
 export interface Mark {
   id: string;
@@ -136,128 +151,202 @@ export const apiSlice = createApi({
   }),
   tagTypes: ['User', 'Snippet', 'Question', 'Answer', 'Comment', 'Mark', 'Stats'],
   endpoints: (builder) => ({
-    getUsers: builder.query<{
-      data: {
-        data: User[];
-        meta: {
-          itemsPerPage: number;
-          totalItems: number;
-          currentPage: number;
-          totalPages: number;
-        };
-        links: {
-          current: string;
-        };
-      };
-    }, void>({
-      query: () => '/users',
+    getUsers: builder.query<GetUsersResponse, void>({
+      query: () => API_ENDPOINTS.USERS,
       providesTags: ['User'],
     }),
 
-    getUserStatistic: builder.query<{ data: UserStatistic }, string>({
-      query: (userId) => `/users/${userId}/statistic`,
+    getUserStatistic: builder.query<GetUserStatisticResponse, string>({
+      query: (userId) => `${API_ENDPOINTS.USERS}/${userId}/statistic`,
       providesTags: ['User'],
     }),
 
-    getSnippets: builder.query<{
-      data: {
-        data: Snippet[];
-        meta: {
-          itemsPerPage: number;
-          totalItems: number;
-          currentPage: number;
-          totalPages: number;
-        };
-        links: {
-          current: string;
-        };
-      };
-    }, void>({
-      query: () => '/snippets',
+    getSnippets: builder.query<GetSnippetsResponse, void>({
+      query: () => API_ENDPOINTS.SNIPPETS,
       providesTags: ['Snippet'],
     }),
 
-          createSnippet: builder.mutation<{ data: Snippet }, { code: string; language: string }>({
-            query: (snippet) => ({
-              url: '/snippets',
-              method: 'POST',
-              body: snippet,
-            }),
-            invalidatesTags: ['Snippet'],
-          }),
+    createSnippet: builder.mutation<CreateSnippetResponse, CreateSnippetRequest>({
+      query: (snippet) => ({
+        url: API_ENDPOINTS.SNIPPETS,
+        method: 'POST',
+        body: snippet,
+      }),
+      invalidatesTags: ['Snippet'],
+    }),
+
+    updateSnippet: builder.mutation<CreateSnippetResponse, { id: string; code: string; language: string }>({
+      query: ({ id, code, language }) => ({
+        url: `${API_ENDPOINTS.SNIPPETS}/${id}`,
+        method: 'PATCH',
+        body: { code, language },
+      }),
+      invalidatesTags: ['Snippet'],
+    }),
+
+    deleteSnippet: builder.mutation<{ message: string }, string>({
+      query: (id) => ({
+        url: `${API_ENDPOINTS.SNIPPETS}/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Snippet'],
+    }),
 
 
-    getQuestions: builder.query<{
-      data: {
-        data: Question[];
-        meta: {
-          itemsPerPage: number;
-          totalItems: number;
-          currentPage: number;
-          totalPages: number;
-        };
-        links: {
-          current: string;
-        };
-      };
-    }, void>({
-      query: () => '/questions',
+    getQuestions: builder.query<GetQuestionsResponse, void>({
+      query: () => API_ENDPOINTS.QUESTIONS,
       providesTags: ['Question'],
     }),
 
-          createQuestion: builder.mutation<{ data: Question }, { title: string; description: string; attachedCode?: string }>({
-            query: (question) => ({
-              url: '/questions',
-              method: 'POST',
-              body: question,
-            }),
-            invalidatesTags: ['Question'],
-          }),
+    createQuestion: builder.mutation<CreateQuestionResponse, CreateQuestionRequest>({
+      query: (question) => ({
+        url: API_ENDPOINTS.QUESTIONS,
+        method: 'POST',
+        body: question,
+      }),
+      invalidatesTags: ['Question'],
+    }),
+
+    updateQuestion: builder.mutation<CreateQuestionResponse, { id: string; title: string; description: string; attachedCode?: string }>({
+      query: ({ id, title, description, attachedCode }) => ({
+        url: `${API_ENDPOINTS.QUESTIONS}/${id}`,
+        method: 'PATCH',
+        body: { title, description, attachedCode },
+      }),
+      invalidatesTags: ['Question'],
+    }),
+
+    deleteQuestion: builder.mutation<{ message: string }, string>({
+      query: (id) => ({
+        url: `${API_ENDPOINTS.QUESTIONS}/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Question'],
+    }),
 
 
-    getAnswers: builder.query<{ data: Answer[] }, { questionId: string }>({
-      query: ({ questionId }) => `/answers?questionId=${questionId}`,
+    getAnswers: builder.query<GetAnswersResponse, { questionId: string }>({
+      query: ({ questionId }) => `${API_ENDPOINTS.ANSWERS}?questionId=${questionId}`,
       providesTags: ['Answer'],
     }),
 
-          createAnswer: builder.mutation<{ data: Answer }, { content: string; questionId: string }>({
-            query: (answer) => ({
-              url: '/answers',
-              method: 'POST',
-              body: answer,
-            }),
-            invalidatesTags: ['Answer', 'Question'],
-          }),
+    createAnswer: builder.mutation<CreateAnswerResponse, CreateAnswerRequest>({
+      query: (answer) => ({
+        url: API_ENDPOINTS.ANSWERS,
+        method: 'POST',
+        body: answer,
+      }),
+      invalidatesTags: ['Answer', 'Question'],
+    }),
 
 
-    getComments: builder.query<{ data: Comment[] }, { snippetId: string }>({
-      query: ({ snippetId }) => `/comments?snippetId=${snippetId}`,
+    getComments: builder.query<GetCommentsResponse, { snippetId: string }>({
+      query: ({ snippetId }) => `${API_ENDPOINTS.COMMENTS}?snippetId=${snippetId}`,
       providesTags: ['Comment'],
     }),
 
-          createComment: builder.mutation<{ data: Comment }, { content: string; snippetId: string }>({
-            query: (comment) => ({
-              url: '/comments',
-              method: 'POST',
-              body: comment,
-            }),
-            invalidatesTags: ['Comment', 'Snippet'],
-          }),
-
-
-          createMark: builder.mutation<{ data: { mark: string }; message: string }, { mark: 'like' | 'dislike' | 'none'; snippetId: string }>({
-            query: ({ mark, snippetId }) => ({
-              url: `/snippets/${snippetId}/mark`,
-              method: 'POST',
-              body: { mark },
-            }),
-            invalidatesTags: ['Mark', 'Snippet'],
+    createComment: builder.mutation<CreateCommentResponse, CreateCommentRequest>({
+      query: (comment) => ({
+        url: API_ENDPOINTS.COMMENTS,
+        method: 'POST',
+        body: comment,
+      }),
+      invalidatesTags: ['Comment', 'Snippet'],
     }),
 
-          getStats: builder.query<{ data: Stats }, void>({
-            query: () => '/stats',
-            providesTags: ['Stats'],
-          }),
+
+    createMark: builder.mutation<CreateMarkResponse, CreateMarkRequest>({
+      query: ({ mark, snippetId }) => ({
+        url: `${API_ENDPOINTS.SNIPPETS}/${snippetId}/mark`,
+        method: 'POST',
+        body: { mark },
+      }),
+      invalidatesTags: ['Mark', 'Snippet'],
+    }),
+
+    getStats: builder.query<{ data: Stats }, void>({
+      query: () => API_ENDPOINTS.STATS,
+      providesTags: ['Stats'],
+    }),
+
+    updateProfile: builder.mutation<{ data: { id: string; username: string; role: string } }, { username: string }>({
+      query: (profileData) => ({
+        url: '/me',
+        method: 'PATCH',
+        body: profileData,
+      }),
+      invalidatesTags: ['User'],
+    }),
+
+    updatePassword: builder.mutation<{ message: string }, { oldPassword: string; newPassword: string }>({
+      query: (passwordData) => ({
+        url: '/me/password',
+        method: 'PATCH',
+        body: passwordData,
+      }),
+    }),
+
+    deleteUser: builder.mutation<{ message: string }, void>({
+      query: () => ({
+        url: '/me',
+        method: 'DELETE',
+      }),
+    }),
+
+    deleteComment: builder.mutation<{ id: number; content: string; user: { id: number; username: string; role: string } }, string>({
+      query: (id) => ({
+        url: `${API_ENDPOINTS.COMMENTS}/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Comment', 'Snippet'],
+    }),
+
+    markAnswerState: builder.mutation<{ message: string }, { id: string; state: 'correct' | 'incorrect' }>({
+      query: ({ id, state }) => ({
+        url: `${API_ENDPOINTS.ANSWERS}/${id}/state/${state}`,
+        method: 'PUT',
+      }),
+      invalidatesTags: ['Answer', 'Question'],
+    }),
+
+    deleteAnswer: builder.mutation<{ message: string }, string>({
+      query: (id) => ({
+        url: `${API_ENDPOINTS.ANSWERS}/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Answer', 'Question'],
+    }),
+
+    checkAuth: builder.query<AuthResponse, void>({
+      query: () => API_ENDPOINTS.AUTH,
+      providesTags: ['User'],
+    }),
+
+    login: builder.mutation<LoginResponse, LoginRequest>({
+      query: (credentials) => ({
+        url: API_ENDPOINTS.LOGIN,
+        method: 'POST',
+        body: credentials,
+      }),
+      invalidatesTags: ['User'],
+    }),
+
+    register: builder.mutation<RegisterResponse, RegisterRequest>({
+      query: (userData) => ({
+        url: API_ENDPOINTS.REGISTER,
+        method: 'POST',
+        body: userData,
+      }),
+      invalidatesTags: ['User'],
+    }),
+
+    logout: builder.mutation<{ message: string }, void>({
+      query: () => ({
+        url: API_ENDPOINTS.LOGOUT,
+        method: 'POST',
+      }),
+      invalidatesTags: ['User'],
+    }),
   }),
 });
 
@@ -266,12 +355,26 @@ export const {
   useGetUserStatisticQuery,
   useGetSnippetsQuery,
   useCreateSnippetMutation,
+  useUpdateSnippetMutation,
+  useDeleteSnippetMutation,
   useGetQuestionsQuery,
   useCreateQuestionMutation,
+  useUpdateQuestionMutation,
+  useDeleteQuestionMutation,
   useGetAnswersQuery,
   useCreateAnswerMutation,
   useGetCommentsQuery,
   useCreateCommentMutation,
   useCreateMarkMutation,
   useGetStatsQuery,
+  useUpdateProfileMutation,
+  useUpdatePasswordMutation,
+  useDeleteUserMutation,
+  useDeleteCommentMutation,
+  useMarkAnswerStateMutation,
+  useDeleteAnswerMutation,
+  useCheckAuthQuery,
+  useLoginMutation,
+  useRegisterMutation,
+  useLogoutMutation,
 } = apiSlice;

@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useCommentSocket } from '../hooks/useCommentSocket';
-import { useGetSnippetsQuery, useGetCommentsQuery, useCreateCommentMutation, useCreateMarkMutation, type Snippet, type Comment as ApiComment } from '../store/api/apiSlice';
+import { useGetSnippetsQuery, useGetCommentsQuery, useCreateCommentMutation, useCreateMarkMutation, useDeleteSnippetMutation, useDeleteCommentMutation } from '../store/api/apiSlice';
+import type { Comment, Post as PostType } from '../types';
+import { formatDate, getLanguageColor } from '../utils';
 import {
   Box,
   Typography,
@@ -26,7 +28,6 @@ import {
   ThumbUp as ThumbUpIcon,
   ThumbDown as ThumbDownIcon,
   Comment as CommentIcon,
-  Visibility as VisibilityIcon,
   Person as PersonIcon,
   Code as CodeIcon,
   Edit as EditIcon,
@@ -35,43 +36,12 @@ import {
   CalendarToday as CalendarIcon,
 } from '@mui/icons-material';
 
-interface Comment {
-  id: string;
-  content: string;
-  author: {
-    id: string;
-    username: string;
-  };
-  createdAt: string;
-  likes: number;
-  dislikes: number;
-  isLiked?: boolean;
-  isDisliked?: boolean;
-}
-
-interface Post {
-  id: string;
-  title: string;
-  content: string;
-  language: string;
-  author: {
-    id: string;
-    username: string;
-  };
-  createdAt: string;
-  likes: number;
-  dislikes: number;
-  commentsCount: number;
-  views: number;
-  isLiked?: boolean;
-  isDisliked?: boolean;
-  isOwner?: boolean;
-}
 
 const Post: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
-  const [post, setPost] = useState<Post | null>(null);
+  const navigate = useNavigate();
+  const [post, setPost] = useState<PostType | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState('');
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
@@ -84,6 +54,8 @@ const Post: React.FC = () => {
   );
   const [createComment] = useCreateCommentMutation();
   const [createMark] = useCreateMarkMutation();
+  const [deleteSnippet, { isLoading: isDeleting }] = useDeleteSnippetMutation();
+  const [deleteComment, { isLoading: isDeletingComment }] = useDeleteCommentMutation();
 
   const isLoading = snippetsLoading || commentsLoading;
   const {
@@ -92,51 +64,38 @@ const Post: React.FC = () => {
     leaveSnippetRoom,
     emitNewComment,
   } = useCommentSocket({
-    onNewComment: (newComment: ApiComment) => {
-      if (user && newComment.user.id === user.id) {
+    onNewComment: (newComment: Comment) => {
+      if (user && newComment.author.id === user.id) {
         return;
       }
       
-      const localComment: Comment = {
-        id: newComment.id,
-        content: newComment.content,
-        author: {
-          id: newComment.user.id,
-          username: newComment.user.username,
-        },
-        createdAt: new Date().toISOString(), 
-        likes: 0,
-        dislikes: 0,
-      };
-      
-      setComments(prev => [localComment, ...prev]); 
+      setComments(prev => [newComment, ...prev]); 
     },
   });
 
 
   useEffect(() => {
     if (snippetsResponse?.data?.data && id) {
-      const snippet = snippetsResponse.data.data.find((s: Snippet) => s.id === id);
+      const snippet = snippetsResponse.data.data.find((s) => s.id === id);
       
       if (snippet) {
-        const likes = snippet.marks?.filter(mark => mark.type === 'like').length || 0;
-        const dislikes = snippet.marks?.filter(mark => mark.type === 'dislike').length || 0;
+        const likes = snippet.marks?.filter((mark) => mark.type === 'like').length || 0;
+        const dislikes = snippet.marks?.filter((mark) => mark.type === 'dislike').length || 0;
         const commentsCount = snippet.comments?.length || 0;
         
-        const post: Post = {
+        const post: PostType = {
           id: snippet.id,
-          title: `${snippet.language} snippet by ${snippet.user?.username || 'Unknown'}`,
-          content: snippet.code,
+          content: snippet.code || '',
           language: snippet.language,
           author: {
-            id: snippet.user?.id || snippet.id,
+            id: snippet.user?.id || '',
             username: snippet.user?.username || 'Unknown'
           },
           createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
           likes,
           dislikes,
           commentsCount,
-          views: Math.floor(Math.random() * 1000),
           isLiked: false,
           isDisliked: false,
           isOwner: user?.id === snippet.user?.id
@@ -153,20 +112,19 @@ const Post: React.FC = () => {
 
   useEffect(() => {
     if (commentsResponse?.data && post) {
-      const comments: Comment[] = commentsResponse.data.map((apiComment: ApiComment) => {
-        const localLikeData = localLikes[apiComment.id] || { likes: 0, dislikes: 0, isLiked: false, isDisliked: false };
+      const comments: Comment[] = commentsResponse.data.map((apiComment) => {
         return {
           id: apiComment.id,
           content: apiComment.content,
           author: {
             id: apiComment.user?.id || apiComment.id,
-            username: apiComment.user?.username || 'Unknown'
+            username: apiComment.user?.username || 'Anonymous User'
           },
-          createdAt: new Date().toISOString(),
-          isLiked: localLikeData.isLiked,
-          isDisliked: localLikeData.isDisliked,
-          likes: localLikeData.likes,
-          dislikes: localLikeData.dislikes
+          createdAt: apiComment.createdAt,
+          isLiked: false,
+          isDisliked: false,
+          likes: apiComment.likes || 0,
+          dislikes: apiComment.dislikes || 0
         };
       });
       
@@ -328,30 +286,33 @@ const Post: React.FC = () => {
     }
   };
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffInHours = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60));
+  const handleDelete = async () => {
+    if (!user || !post || !id) return;
     
-    if (diffInHours < 1) return 'Just now';
-    if (diffInHours < 24) return `${diffInHours}h ago`;
-    if (diffInHours < 168) return `${Math.floor(diffInHours / 24)}d ago`;
-    return date.toLocaleDateString();
+    if (window.confirm('Are you sure you want to delete this post? This action cannot be undone.')) {
+      try {
+        await deleteSnippet(id).unwrap();
+        navigate('/');
+      } catch (error) {
+        console.error('Error deleting post:', error);
+        alert('Failed to delete post. Please try again.');
+      }
+    }
   };
 
-  const getLanguageColor = (language: string) => {
-    const colors: { [key: string]: 'primary' | 'secondary' | 'success' | 'warning' | 'error' | 'info' | 'default' } = {
-      typescript: 'primary',
-      javascript: 'warning',
-      python: 'success',
-      css: 'secondary',
-      html: 'error',
-      java: 'error',
-      csharp: 'info',
-      sql: 'info',
-      default: 'default'
-    };
-    return colors[language.toLowerCase()] || colors.default;
+  const handleDeleteComment = async (commentId: string) => {
+    if (!user) return;
+    
+    if (window.confirm('Are you sure you want to delete this comment?')) {
+      try {
+        await deleteComment(commentId).unwrap();
+        setComments(prev => prev.filter(comment => comment.id !== commentId));
+        setPost(prev => prev ? { ...prev, commentsCount: prev.commentsCount - 1 } : null);
+      } catch (error) {
+        console.error('Error deleting comment:', error);
+        alert('Failed to delete comment. Please try again.');
+      }
+    }
   };
 
   if (isLoading) {
@@ -390,9 +351,25 @@ const Post: React.FC = () => {
         <CardContent>
           <Box display="flex" justifyContent="space-between" alignItems="flex-start" mb={3}>
             <Box flex={1}>
-              <Typography variant="h4" component="h1" gutterBottom sx={{ fontWeight: 'bold' }}>
-                {post.title}
-              </Typography>
+              <Box display="flex" alignItems="center" gap={2} mb={2}>
+                <Box
+                  sx={{
+                    px: 2,
+                    py: 1,
+                    borderRadius: 1,
+                    backgroundColor: getLanguageColor(post.language),
+                    color: 'white',
+                    fontSize: '0.875rem',
+                    fontWeight: 600,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {post.language}
+                </Box>
+                <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>
+                  {post.author.username}'s {post.language} code snippet
+                </Typography>
+              </Box>
               
               <Box display="flex" alignItems="center" gap={3} mb={2}>
                 <Box display="flex" alignItems="center" gap={0.5}>
@@ -411,12 +388,6 @@ const Post: React.FC = () => {
                   <CalendarIcon fontSize="small" color="action" />
                   <Typography variant="body2" color="text.secondary">
                     {formatDate(post.createdAt)}
-                  </Typography>
-                </Box>
-                <Box display="flex" alignItems="center" gap={0.5}>
-                  <VisibilityIcon fontSize="small" color="action" />
-                  <Typography variant="body2" color="text.secondary">
-                    {post.views} views
                   </Typography>
                 </Box>
               </Box>
@@ -442,6 +413,8 @@ const Post: React.FC = () => {
                   <IconButton
                     size="small"
                     color="error"
+                    onClick={handleDelete}
+                    disabled={isDeleting}
                   >
                     <DeleteIcon fontSize="small" />
                   </IconButton>
@@ -631,7 +604,7 @@ const Post: React.FC = () => {
                         <Typography variant="body2" color="text.primary" component="span" sx={{ mb: 1, display: 'block' }}>
                           {comment.content}
                         </Typography>
-                        <Box sx={{ display: 'flex', gap: 2 }}>
+                        <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
                           <Button
                             size="small"
                             startIcon={<ThumbUpIcon />}
@@ -650,6 +623,17 @@ const Post: React.FC = () => {
                           >
                             {comment.dislikes}
                           </Button>
+                          {user && comment.author.id === user.id && (
+                            <IconButton
+                              size="small"
+                              color="error"
+                              onClick={() => handleDeleteComment(comment.id)}
+                              disabled={isDeletingComment}
+                              sx={{ ml: 'auto' }}
+                            >
+                              <DeleteIcon fontSize="small" />
+                            </IconButton>
+                          )}
                         </Box>
                       </Box>
                     }

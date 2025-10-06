@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { useGetSnippetsQuery, type Snippet } from '../store/api/apiSlice';
+import { useGetSnippetsQuery, useDeleteSnippetMutation, useCreateMarkMutation } from '../store/api/apiSlice';
+import { getLanguageColor } from '../utils';
+import type { Post } from '../types';
 import {
   Box,
   Typography,
@@ -20,30 +22,12 @@ import {
   ThumbUp as ThumbUpIcon,
   ThumbDown as ThumbDownIcon,
   Comment as CommentIcon,
-  Visibility as VisibilityIcon,
   Code as CodeIcon,
   Edit as EditIcon,
   Delete as DeleteIcon,
   Add as AddIcon,
 } from '@mui/icons-material';
 
-interface Post {
-  id: string;
-  title: string;
-  content: string;
-  language: string;
-  author: {
-    id: string;
-    username: string;
-  };
-  createdAt: string;
-  likes: number;
-  dislikes: number;
-  commentsCount: number;
-  views: number;
-  isLiked?: boolean;
-  isDisliked?: boolean;
-}
 
 const MyPosts: React.FC = () => {
   const { user } = useAuth();
@@ -51,39 +35,84 @@ const MyPosts: React.FC = () => {
   const [hasMore, setHasMore] = useState(true);
 
   const { data: snippetsResponse, isLoading, error } = useGetSnippetsQuery();
+  const [deleteSnippet, { isLoading: isDeleting }] = useDeleteSnippetMutation();
+  const [createMark] = useCreateMarkMutation();
 
-  const userPosts: Post[] = React.useMemo(() => {
+  const userPosts: Post[] = useMemo(() => {
     if (snippetsResponse?.data?.data && user) {
       return snippetsResponse.data.data
-        .filter((snippet: Snippet) => snippet.user.id === user.id)
-        .map((snippet: Snippet) => ({
-          id: snippet.id,
-          title: `${snippet.language} snippet by ${snippet.user.username}`,
-          content: snippet.code,
-          language: snippet.language,
-          author: {
-            id: snippet.user.id,
-            username: snippet.user.username
-          },
-          createdAt: new Date().toISOString(),
-          likes: snippet.marks.filter(mark => mark.type === 'like').length,
-          dislikes: snippet.marks.filter(mark => mark.type === 'dislike').length,
-          commentsCount: snippet.comments.length,
-          views: Math.floor(Math.random() * 1000),
-          isLiked: false,
-          isDisliked: false
-        }));
+        .filter((snippet) => snippet.user?.id === user.id)
+        .map((snippet) => {
+          const likes = snippet.marks?.filter((mark) => mark.type === 'like').length || 0;
+          const dislikes = snippet.marks?.filter((mark) => mark.type === 'dislike').length || 0;
+          const commentsCount = snippet.comments?.length || 0;
+          
+          return {
+            id: snippet.id,
+            content: snippet.code || '',
+            language: snippet.language,
+            author: {
+              id: snippet.user?.id || '',
+              username: snippet.user?.username || 'Unknown'
+            },
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            likes,
+            dislikes,
+            commentsCount,
+            isLiked: false,
+            isDisliked: false,
+            isOwner: true
+          };
+        });
     }
     return [];
   }, [snippetsResponse, user]);
 
-  const posts = React.useMemo(() => {
+      const posts = useMemo(() => {
       const startIndex = (currentPage - 1) * 10;
       const endIndex = startIndex + 10;
     return userPosts.slice(0, endIndex);
   }, [userPosts, currentPage]);
 
-  React.useEffect(() => {
+  const handleDelete = async (postId: string) => {
+    if (window.confirm('Are you sure you want to delete this post? This action cannot be undone.')) {
+      try {
+        await deleteSnippet(postId).unwrap();
+      } catch (error) {
+        console.error('Error deleting post:', error);
+        alert('Failed to delete post. Please try again.');
+      }
+    }
+  };
+
+  const handleLike = async (postId: string) => {
+    if (!user) return;
+
+    try {
+      await createMark({
+        mark: 'like',
+        snippetId: postId
+      }).unwrap();
+    } catch (error) {
+      console.error('Error liking post:', error);
+    }
+  };
+
+  const handleDislike = async (postId: string) => {
+    if (!user) return;
+    
+    try {
+      await createMark({
+        mark: 'dislike',
+        snippetId: postId
+      }).unwrap();
+    } catch (error) {
+      console.error('Error disliking post:', error);
+    }
+  };
+
+  useEffect(() => {
     const endIndex = currentPage * 10;
       setHasMore(endIndex < userPosts.length);
   }, [currentPage, userPosts.length]);
@@ -94,19 +123,6 @@ const MyPosts: React.FC = () => {
     }
   };
 
-  const getLanguageColor = (language: string) => {
-    const colors: { [key: string]: 'primary' | 'secondary' | 'success' | 'warning' | 'error' | 'info' | 'default' } = {
-      typescript: 'primary',
-      javascript: 'warning',
-      python: 'success',
-      css: 'secondary',
-      html: 'error',
-      java: 'error',
-      csharp: 'info',
-      default: 'default'
-    };
-    return colors[language.toLowerCase()] || colors.default;
-  };
 
   if (!user) {
     return (
@@ -162,27 +178,37 @@ const MyPosts: React.FC = () => {
             <CardContent>
               <Box display="flex" justifyContent="space-between" alignItems="flex-start" mb={2}>
                 <Box flex={1}>
-                  <Typography
-                    component={Link}
-                    to={`/post/${post.id}`}
-                    variant="h6"
-                    sx={{
-                      textDecoration: 'none',
-                      color: 'text.primary',
-                      '&:hover': { color: 'primary.main' },
-                      fontWeight: 600,
-                    }}
-                  >
-                    {post.title}
-                  </Typography>
+                  <Box display="flex" alignItems="center" gap={1}>
+                    <Box
+                      sx={{
+                        px: 1.5,
+                        py: 0.5,
+                        borderRadius: 1,
+                        backgroundColor: getLanguageColor(post.language),
+                        color: 'white',
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        textTransform: 'uppercase',
+                      }}
+                    >
+                      {post.language}
+                    </Box>
+                    <Typography
+                      component={Link}
+                      to={`/post/${post.id}`}
+                      variant="h6"
+                      sx={{
+                        textDecoration: 'none',
+                        color: 'text.primary',
+                        '&:hover': { color: 'primary.main' },
+                        fontWeight: 600,
+                      }}
+                    >
+                      {post.author.username}'s {post.language} code snippet
+                    </Typography>
+                  </Box>
                   
                   <Box display="flex" alignItems="center" gap={2} mt={1}>
-                    <Box display="flex" alignItems="center" gap={0.5}>
-                      <VisibilityIcon fontSize="small" color="action" />
-                      <Typography variant="body2" color="text.secondary">
-                        {post.views} views
-                      </Typography>
-                    </Box>
                   </Box>
                 </Box>
                 
@@ -204,6 +230,8 @@ const MyPosts: React.FC = () => {
                   <IconButton
                     size="small"
                     color="error"
+                    onClick={() => handleDelete(post.id)}
+                    disabled={isDeleting}
                   >
                     <DeleteIcon fontSize="small" />
                   </IconButton>
@@ -231,14 +259,24 @@ const MyPosts: React.FC = () => {
 
             <CardActions sx={{ justifyContent: 'space-between', px: 2, pb: 2 }}>
               <Box display="flex" alignItems="center" gap={1}>
-                <IconButton size="small" color="default">
+                <IconButton
+                  size="small"
+                  onClick={() => handleLike(post.id)}
+                  disabled={!user}
+                  color={post.isLiked ? 'primary' : 'default'}
+                >
                   <ThumbUpIcon fontSize="small" />
                 </IconButton>
                 <Typography variant="body2" color="text.secondary">
                   {post.likes}
                 </Typography>
                 
-                <IconButton size="small" color="default">
+                <IconButton
+                  size="small"
+                  onClick={() => handleDislike(post.id)}
+                  disabled={!user}
+                  color={post.isDisliked ? 'error' : 'default'}
+                >
                   <ThumbDownIcon fontSize="small" />
                 </IconButton>
                 <Typography variant="body2" color="text.secondary">

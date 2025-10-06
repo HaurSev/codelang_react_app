@@ -1,10 +1,38 @@
 import { createTheme } from '@mui/material/styles';
 
+export const LAYOUT_COLORS = {
+  avatar: 'rgba(255, 255, 255, 0.2)',
+  divider: 'rgba(255, 255, 255, 0.2)',
+  hover: 'rgba(255, 255, 255, 0.1)',
+  selected: 'rgba(255, 255, 255, 0.2)',
+  buttonBorder: 'rgba(255, 255, 255, 0.3)',
+  buttonBorderHover: 'rgba(255, 255, 255, 0.5)',
+  registerButtonHover: 'rgba(255, 255, 255, 0.9)',
+} as const;
+
+export const LAYOUT_SPACING = {
+  userContainerPadding: 3,
+  userContainerGap: 2,
+  listPaddingX: 1,
+  iconMinWidth: 40,
+  menuButtonMargin: 2,
+  iconMargin: 1,
+  buttonGap: 1,
+  mainPadding: 3,
+  mainMarginTop: 8,
+  dividerMargin: 1,
+} as const;
+
+export const LAYOUT_DIMENSIONS = {
+  minHeight: '100vh',
+  mainMinHeight: 'calc(100vh - 64px)',
+} as const;
+
 export const theme = createTheme({
   palette: {
     primary: {
-      main: '#1a52a3', // Основной синий цвет из дизайна
-      light: '#2a6ed1', // Светло-синий для активных элементов
+      main: '#1a52a3',
+      light: '#2a6ed1', 
       dark: '#0f3a7a',
       contrastText: '#ffffff',
     },
@@ -15,12 +43,12 @@ export const theme = createTheme({
       contrastText: '#ffffff',
     },
     background: {
-      default: '#f8fafc', // Светло-серый фон
+      default: '#f8fafc',
       paper: '#ffffff',
     },
     text: {
-      primary: '#1f2937', // Темно-серый для основного текста
-      secondary: '#6b7280', // Светло-серый для вторичного текста
+      primary: '#1f2937',
+      secondary: '#6b7280',
     },
     grey: {
       50: '#f9fafb',
@@ -105,11 +133,29 @@ export const theme = createTheme({
         },
       },
     },
+    MuiTextField: {
+      styleOverrides: {
+        root: {
+          '& .MuiOutlinedInput-root': {
+            borderRadius: 8,
+          },
+        },
+      },
+    },
+    MuiChip: {
+      styleOverrides: {
+        root: {
+          borderRadius: 6,
+        },
+      },
+    },
+
     MuiAppBar: {
       styleOverrides: {
         root: {
           backgroundColor: '#1a52a3',
           boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)',
+          zIndex: 1201,
         },
       },
     },
@@ -126,10 +172,11 @@ export const theme = createTheme({
         root: {
           borderRadius: 8,
           margin: '4px 8px',
+          color: 'white',
           '&.Mui-selected': {
-            backgroundColor: '#2a6ed1',
+            backgroundColor: 'rgba(255, 255, 255, 0.2)',
             '&:hover': {
-              backgroundColor: '#2a6ed1',
+              backgroundColor: 'rgba(255, 255, 255, 0.2)',
             },
           },
           '&:hover': {
@@ -138,19 +185,11 @@ export const theme = createTheme({
         },
       },
     },
-    MuiTextField: {
+    MuiListItemIcon: {
       styleOverrides: {
         root: {
-          '& .MuiOutlinedInput-root': {
-            borderRadius: 8,
-          },
-        },
-      },
-    },
-    MuiChip: {
-      styleOverrides: {
-        root: {
-          borderRadius: 6,
+          color: 'white',
+          minWidth: 40,
         },
       },
     },

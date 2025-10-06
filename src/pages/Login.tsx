@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { ROUTES } from '../constants';
 import {
   Box,
   Typography,
@@ -26,15 +27,9 @@ const Login: React.FC = () => {
   const [errors, setErrors] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   
-  const { login, user } = useAuth();
+  const { login } = useAuth();
   const navigate = useNavigate();
 
-  // Redirect if already logged in
-  React.useEffect(() => {
-    if (user) {
-      navigate('/');
-    }
-  }, [user, navigate]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -42,7 +37,6 @@ const Login: React.FC = () => {
       ...prev,
       [name]: value
     }));
-    // Clear errors when user starts typing
     if (errors.length > 0) {
       setErrors([]);
     }
@@ -75,7 +69,7 @@ const Login: React.FC = () => {
     try {
       const success = await login(formData.username, formData.password);
       if (success) {
-        navigate('/');
+        navigate(ROUTES.HOME);
       } else {
         setErrors(['Invalid username or password, or API server is not available.']);
       }
@@ -147,8 +141,10 @@ const Login: React.FC = () => {
                 value={formData.username}
                 onChange={handleChange}
                 placeholder="Enter your username"
-                InputProps={{
-                  startAdornment: <PersonIcon sx={{ mr: 1, color: 'action.active' }} />,
+                slotProps={{
+                  input: {
+                    startAdornment: <PersonIcon sx={{ mr: 1, color: 'action.active' }} />,
+                  }
                 }}
               />
 
@@ -162,8 +158,10 @@ const Login: React.FC = () => {
                 value={formData.password}
                 onChange={handleChange}
                 placeholder="Enter your password"
-                InputProps={{
-                  startAdornment: <LockIcon sx={{ mr: 1, color: 'action.active' }} />,
+                slotProps={{
+                  input: {
+                    startAdornment: <LockIcon sx={{ mr: 1, color: 'action.active' }} />,
+                  }
                 }}
               />
 
@@ -209,7 +207,7 @@ const Login: React.FC = () => {
 
               <Button
                 component={Link}
-                to="/register"
+                to={ROUTES.REGISTRATION}
                 fullWidth
                 variant="outlined"
                 size="large"

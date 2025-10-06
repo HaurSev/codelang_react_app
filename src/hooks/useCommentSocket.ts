@@ -1,6 +1,6 @@
 import { useEffect, useCallback } from 'react';
 import { useSocket } from './useSocket';
-import type { Comment } from '../store/api/apiSlice';
+import type { Comment, JoinRoomData, LeaveRoomData, CreateCommentData } from '../types';
 
 interface CommentSocketEvents {
   onNewComment: (comment: Comment) => void;
@@ -18,21 +18,22 @@ export const useCommentSocket = (events: CommentSocketEvents): UseCommentSocketR
 
   const joinSnippetRoom = useCallback((snippetId: string) => {
     if (socket && isConnected) {
-      emit('joinRoom', { snippetId });
-      console.log(`Joined snippet room: ${snippetId}`);
+      const data: JoinRoomData = { snippetId };
+      emit('joinRoom', data);
     }
   }, [socket, isConnected, emit]);
 
   const leaveSnippetRoom = useCallback((snippetId: string) => {
     if (socket && isConnected) {
-      emit('leaveRoom', { snippetId });
-      console.log(`Left snippet room: ${snippetId}`);
+      const data: LeaveRoomData = { snippetId };
+      emit('leaveRoom', data);
     }
   }, [socket, isConnected, emit]);
 
   const emitNewComment = useCallback((snippetId: string, content: string) => {
     if (socket && isConnected) {
-      emit('createComment', { snippetId, content });
+      const data: CreateCommentData = { snippetId, content };
+      emit('createComment', data);
     }
   }, [socket, isConnected, emit]);
 
@@ -42,7 +43,6 @@ export const useCommentSocket = (events: CommentSocketEvents): UseCommentSocketR
 
     const handleNewComment = (data: unknown) => {
       const comment = data as Comment;
-      console.log('Received new comment:', comment);
       events.onNewComment(comment);
     };
 

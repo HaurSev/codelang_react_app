@@ -1,13 +1,14 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { useGetQuestionsQuery } from '../store/api/apiSlice';
+import { useGetQuestionsQuery, useDeleteQuestionMutation } from '../store/api/apiSlice';
 import {
   Box,
   Typography,
   Card,
   CardContent,
   Button,
+  IconButton,
   TextField,
   InputAdornment,
   CircularProgress,
@@ -20,79 +21,61 @@ import {
 import {
   Help as HelpIcon,
   Person as PersonIcon,
-  CalendarToday as CalendarIcon,
-  Visibility as VisibilityIcon,
   Comment as CommentIcon,
   ThumbUp as ThumbUpIcon,
   ThumbDown as ThumbDownIcon,
   Add as AddIcon,
   Search as SearchIcon,
   CheckCircle as CheckCircleIcon,
+  Edit as EditIcon,
+  Delete as DeleteIcon,
 } from '@mui/icons-material';
 
-interface Question {
-  id: string;
-  title: string;
-  content: string;
-  author: {
-    id: string;
-    username: string;
-  };
-  createdAt: string;
-  likes: number;
-  dislikes: number;
-  answersCount: number;
-  views: number;
-  isLiked?: boolean;
-  isDisliked?: boolean;
-  isAnswered?: boolean;
-}
 
 const Questions: React.FC = () => {
   const { user } = useAuth();
-  const [searchTerm, setSearchTerm] = useState('');
-  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'popular' | 'unanswered'>('newest');
+  const [searchTerm, setSearchTerm] = useState<string>('');
+  const [sortBy, setSortBy] = useState<'popular' | 'unanswered'>('popular');
   const [localLikes, setLocalLikes] = useState<Record<string, { likes: number; dislikes: number; isLiked: boolean; isDisliked: boolean }>>({});
   
   const { data: questionsResponse, isLoading } = useGetQuestionsQuery();
+  const [deleteQuestion, { isLoading: isDeletingQuestion }] = useDeleteQuestionMutation();
 
-  const allQuestions: Question[] = React.useMemo(() => {
+  const allQuestions = useMemo(() => {
     if (questionsResponse?.data?.data) {
       return questionsResponse.data.data.map((apiQ) => {
+        const answersCount = apiQ.answers?.length || 0;
+        
         const localLikeData = localLikes[apiQ.id] || { likes: 0, dislikes: 0, isLiked: false, isDisliked: false };
+        
         return {
           id: apiQ.id,
           title: apiQ.title,
-          content: apiQ.description,
+          content: apiQ.description || '',
+          attachedCode: apiQ.attachedCode || '',
           author: {
             id: apiQ.user?.id || apiQ.id,
-            username: apiQ.user?.username || 'Unknown'
+            username: apiQ.user?.username || 'Anonymous'
           },
-          createdAt: new Date().toISOString(),
-          answersCount: apiQ.answers?.length || 0,
+          answersCount,
           likes: localLikeData.likes,
           dislikes: localLikeData.dislikes,
-          views: Math.floor(Math.random() * 500),
+          commentsCount: 0,
           isLiked: localLikeData.isLiked,
           isDisliked: localLikeData.isDisliked,
-          isAnswered: apiQ.isResolved
+          isAnswered: apiQ.isResolved || false,
+          isOwner: apiQ.user?.id === user?.id
         };
       });
     }
     return [];
-  }, [questionsResponse, localLikes]);
+  }, [questionsResponse, user, localLikes]);
 
 
-  const questions = React.useMemo(() => {
+  const questions = useMemo(() => {
     let sortedQuestions = [...allQuestions];
     
     switch (sortBy) {
-      case 'newest':
-        sortedQuestions.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        break;
-      case 'oldest':
-        sortedQuestions.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-        break;
       case 'popular':
         sortedQuestions.sort((a, b) => (b.likes - b.dislikes) - (a.likes - a.dislikes));
         break;
@@ -120,14 +103,20 @@ const Questions: React.FC = () => {
           }
         };
       } else {
+        const newState = {
+          ...current,
+          likes: current.likes + 1,
+          isLiked: true
+        };
+        
+        if (current.isDisliked) {
+          newState.dislikes = Math.max(0, current.dislikes - 1);
+          newState.isDisliked = false;
+        }
+        
         return {
           ...prev,
-          [questionId]: {
-            likes: current.likes + 1,
-            dislikes: current.isDisliked ? Math.max(0, current.dislikes - 1) : current.dislikes,
-            isLiked: true,
-            isDisliked: false
-          }
+          [questionId]: newState
         };
       }
     });
@@ -149,17 +138,34 @@ const Questions: React.FC = () => {
           }
         };
       } else {
+        const newState = {
+          ...current,
+          dislikes: current.dislikes + 1,
+          isDisliked: true
+        };
+        if (current.isLiked) {
+          newState.likes = Math.max(0, current.likes - 1);
+          newState.isLiked = false;
+        }
+        
         return {
           ...prev,
-          [questionId]: {
-            likes: current.isLiked ? Math.max(0, current.likes - 1) : current.likes,
-            dislikes: current.dislikes + 1,
-            isLiked: false,
-            isDisliked: true
-          }
+          [questionId]: newState
         };
       }
     });
+  };
+
+  const handleDeleteQuestion = async (questionId: string) => {
+    if (window.confirm('Are you sure you want to delete this question? This action cannot be undone.')) {
+      try {
+        await deleteQuestion(questionId).unwrap();
+      } catch (error: unknown) {
+        console.error('Error deleting question:', error);
+        const errorMessage = (error as { data?: { message?: string } })?.data?.message || 'Failed to delete question. Please try again.';
+        alert(`Failed to delete question: ${errorMessage}`);
+      }
+    }
   };
 
   const filteredQuestions = questions.filter(question => {
@@ -168,16 +174,6 @@ const Questions: React.FC = () => {
     return matchesSearch;
   });
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffInHours = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60));
-    
-    if (diffInHours < 1) return 'Just now';
-    if (diffInHours < 24) return `${diffInHours}h ago`;
-    if (diffInHours < 168) return `${Math.floor(diffInHours / 24)}d ago`;
-    return date.toLocaleDateString();
-  };
 
 
   return (
@@ -213,12 +209,14 @@ const Questions: React.FC = () => {
                 placeholder="Search questions or content..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <SearchIcon color="action" />
-                    </InputAdornment>
-                  ),
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <SearchIcon color="action" />
+                      </InputAdornment>
+                    ),
+                  },
                 }}
                 size="small"
               />
@@ -231,8 +229,6 @@ const Questions: React.FC = () => {
                   label="Sort by"
                   onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
                 >
-                  <MenuItem value="newest">Newest</MenuItem>
-                  <MenuItem value="oldest">Oldest</MenuItem>
                   <MenuItem value="popular">Most Popular</MenuItem>
                   <MenuItem value="unanswered">Unanswered</MenuItem>
                 </Select>
@@ -279,18 +275,6 @@ const Questions: React.FC = () => {
                           sx={{ textDecoration: 'none', '&:hover': { color: 'primary.main' } }}
                         >
                           {question.author.username}
-                        </Typography>
-                      </Box>
-                      <Box display="flex" alignItems="center" gap={0.5}>
-                        <CalendarIcon fontSize="small" color="action" />
-                        <Typography variant="body2" color="text.secondary">
-                          {formatDate(question.createdAt)}
-                        </Typography>
-                      </Box>
-                      <Box display="flex" alignItems="center" gap={0.5}>
-                        <VisibilityIcon fontSize="small" color="action" />
-                        <Typography variant="body2" color="text.secondary">
-                          {question.views} views
                         </Typography>
                       </Box>
                       {question.isAnswered && (
@@ -360,6 +344,26 @@ const Questions: React.FC = () => {
                         {question.answersCount} answers
                       </Typography>
                     </Box>
+
+                    {question.isOwner && (
+                      <Box display="flex" alignItems="center" gap={1}>
+                        <IconButton
+                          component={Link}
+                          to={`/edit-question/${question.id}`}
+                          size="small"
+                        >
+                          <EditIcon fontSize="small" />
+                        </IconButton>
+                        <IconButton
+                          size="small"
+                          color="error"
+                          onClick={() => handleDeleteQuestion(question.id)}
+                          disabled={isDeletingQuestion}
+                        >
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </Box>
+                    )}
                   </Box>
                 </Box>
               </CardContent>

@@ -3,13 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { Editor } from '@monaco-editor/react';
 import { useCreateSnippetMutation } from '../store/api/apiSlice';
+import { LANGUAGES } from '../constants';
+import type { SelectChangeEvent } from '@mui/material/Select';
 import {
   Box,
   Typography,
   Card,
   CardContent,
   Button,
-  TextField,
   CircularProgress,
   Alert,
   Paper,
@@ -27,56 +28,22 @@ import {
 const CreatePost: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [formData, setFormData] = useState({
-    title: '',
+  const [formData, setFormData] = useState<{
+    language: string;
+    content: string;
+  }>({
     language: 'javascript',
-    content: '',
-    description: ''
+    content: ''
   });
   const [errors, setErrors] = useState<string[]>([]);
   
   const [createSnippet, { isLoading }] = useCreateSnippetMutation();
 
-  const languages = [
-    { value: 'javascript', label: 'JavaScript' },
-    { value: 'typescript', label: 'TypeScript' },
-    { value: 'python', label: 'Python' },
-    { value: 'java', label: 'Java' },
-    { value: 'csharp', label: 'C#' },
-    { value: 'cpp', label: 'C++' },
-    { value: 'css', label: 'CSS' },
-    { value: 'html', label: 'HTML' },
-    { value: 'php', label: 'PHP' },
-    { value: 'ruby', label: 'Ruby' },
-    { value: 'go', label: 'Go' },
-    { value: 'rust', label: 'Rust' },
-    { value: 'swift', label: 'Swift' },
-    { value: 'kotlin', label: 'Kotlin' },
-    { value: 'sql', label: 'SQL' },
-    { value: 'json', label: 'JSON' },
-    { value: 'xml', label: 'XML' },
-    { value: 'yaml', label: 'YAML' },
-    { value: 'markdown', label: 'Markdown' },
-    { value: 'bash', label: 'Bash' }
-  ];
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+  const handleSelectChange = (e: SelectChangeEvent) => {
     const { name, value } = e.target;
     setFormData(prev => ({
       ...prev,
       [name]: value
-    }));
-    if (errors.length > 0) {
-      setErrors([]);
-    }
-  };
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const handleSelectChange = (e: any) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name as string]: value as string
     }));
     if (errors.length > 0) {
       setErrors([]);
@@ -93,23 +60,12 @@ const CreatePost: React.FC = () => {
   const validateForm = () => {
     const newErrors: string[] = [];
     
-    if (!formData.title.trim()) {
-      newErrors.push('Title is required');
-    } else if (formData.title.length < 5) {
-      newErrors.push('Title must be at least 5 characters long');
-    }
-    
     if (!formData.content.trim()) {
       newErrors.push('Code content is required');
     } else if (formData.content.length < 10) {
       newErrors.push('Code content must be at least 10 characters long');
     }
     
-    if (!formData.description.trim()) {
-      newErrors.push('Description is required');
-    } else if (formData.description.length < 10) {
-      newErrors.push('Description must be at least 10 characters long');
-    }
     
     return newErrors;
   };
@@ -129,12 +85,11 @@ const CreatePost: React.FC = () => {
     }
 
         try {
-          const response = await createSnippet({
+          await createSnippet({
             code: formData.content,
             language: formData.language
           }).unwrap();
 
-          console.log('Snippet created:', response.data);
           navigate('/');
         } catch (error) {
           console.error('Error creating snippet:', error);
@@ -177,23 +132,6 @@ const CreatePost: React.FC = () => {
         )}
 
 
-        <Card elevation={1}>
-          <CardContent>
-            <Typography variant="h6" component="label" gutterBottom sx={{ fontWeight: 600 }}>
-              Post Title
-            </Typography>
-            <TextField
-              fullWidth
-              id="title"
-              name="title"
-              value={formData.title}
-              onChange={handleChange}
-              placeholder="Enter a descriptive title for your code snippet"
-              variant="outlined"
-            />
-          </CardContent>
-        </Card>
-
       
         <Card elevation={1}>
           <CardContent>
@@ -209,7 +147,7 @@ const CreatePost: React.FC = () => {
                 onChange={handleSelectChange}
                 label="Language"
               >
-                {languages.map((lang) => (
+                {LANGUAGES.map((lang) => (
                   <MenuItem key={lang.value} value={lang.value}>
                     {lang.label}
                   </MenuItem>
@@ -219,25 +157,6 @@ const CreatePost: React.FC = () => {
           </CardContent>
         </Card>
 
-      
-        <Card elevation={1}>
-          <CardContent>
-            <Typography variant="h6" component="label" gutterBottom sx={{ fontWeight: 600 }}>
-              Description
-            </Typography>
-            <TextField
-              fullWidth
-              id="description"
-              name="description"
-              value={formData.description}
-              onChange={handleChange}
-              placeholder="Describe what your code does, any requirements, or how to use it"
-              multiline
-              rows={4}
-              variant="outlined"
-            />
-          </CardContent>
-        </Card>
 
       
         <Card elevation={1}>

@@ -10,8 +10,7 @@ import {
   Button,
   TextField,
   CircularProgress,
-  Alert,
-  Paper,
+  Alert
 } from '@mui/material';
 import {
   Save as SaveIcon,
@@ -75,13 +74,12 @@ const CreateQuestion: React.FC = () => {
     }
 
     try {
-      const response = await createQuestion({
+      await createQuestion({
         title: formData.title,
         description: formData.content,
         attachedCode: formData.attachedCode || undefined,
       }).unwrap();
       
-      console.log('Question created:', response.data);
       navigate('/questions');
     } catch (error) {
       console.error('Error creating question:', error);
@@ -169,28 +167,28 @@ const CreateQuestion: React.FC = () => {
           </CardContent>
         </Card>
 
-
-       
-        <Paper elevation={0} sx={{ p: 3, bgcolor: 'primary.light', color: 'primary.contrastText' }}>
-          <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
-            Question Guidelines
-          </Typography>
-          <Box component="ul" sx={{ m: 0, pl: 2 }}>
-            <Typography component="li" variant="body2" sx={{ mb: 0.5 }}>
-              Be specific and provide enough context
+        <Card sx={{ mb: 3 }}>
+          <CardContent>
+            <Typography variant="h6" component="label" gutterBottom sx={{ fontWeight: 600 }}>
+              Attached Code (Optional)
             </Typography>
-            <Typography component="li" variant="body2" sx={{ mb: 0.5 }}>
-              Include relevant code snippets if applicable
+            <TextField
+              fullWidth
+              id="attachedCode"
+              name="attachedCode"
+              value={formData.attachedCode}
+              onChange={handleChange}
+              placeholder="Paste any relevant code here (optional)"
+              multiline
+              rows={6}
+              variant="outlined"
+              sx={{ mb: 1 }}
+            />
+            <Typography variant="body2" color="text.secondary">
+              If your question involves code, paste it here for better context.
             </Typography>
-            <Typography component="li" variant="body2" sx={{ mb: 0.5 }}>
-              Mention what you've already tried
-            </Typography>
-            <Typography component="li" variant="body2" sx={{ mb: 0.5 }}>
-              Use clear and descriptive language
-            </Typography>
-          </Box>
-        </Paper>
-
+          </CardContent>
+        </Card>
       
         <Box display="flex" justifyContent="space-between" alignItems="center">
           <Button

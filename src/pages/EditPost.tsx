@@ -2,14 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { Editor } from '@monaco-editor/react';
-import { useGetSnippetsQuery, type Snippet } from '../store/api/apiSlice';
+import { useGetSnippetsQuery, useUpdateSnippetMutation } from '../store/api/apiSlice';
+import { LANGUAGES } from '../constants';
+import type { SelectChangeEvent } from '@mui/material/Select';
 import {
   Box,
   Typography,
   Card,
   CardContent,
   Button,
-  TextField,
   CircularProgress,
   Alert,
   Paper,
@@ -29,50 +30,24 @@ const EditPost: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
-    title: '',
     language: 'javascript',
-    content: '',
-    description: ''
+    content: ''
   });
   const [errors, setErrors] = useState<string[]>([]);
-  const [isSaving, setIsSaving] = useState(false);
 
   const { data: snippetsResponse, isLoading, error } = useGetSnippetsQuery();
+  const [updateSnippet, { isLoading: isUpdating }] = useUpdateSnippetMutation();
 
-  const languages = [
-    { value: 'javascript', label: 'JavaScript' },
-    { value: 'typescript', label: 'TypeScript' },
-    { value: 'python', label: 'Python' },
-    { value: 'java', label: 'Java' },
-    { value: 'csharp', label: 'C#' },
-    { value: 'cpp', label: 'C++' },
-    { value: 'css', label: 'CSS' },
-    { value: 'html', label: 'HTML' },
-    { value: 'php', label: 'PHP' },
-    { value: 'ruby', label: 'Ruby' },
-    { value: 'go', label: 'Go' },
-    { value: 'rust', label: 'Rust' },
-    { value: 'swift', label: 'Swift' },
-    { value: 'kotlin', label: 'Kotlin' },
-    { value: 'sql', label: 'SQL' },
-    { value: 'json', label: 'JSON' },
-    { value: 'xml', label: 'XML' },
-    { value: 'yaml', label: 'YAML' },
-    { value: 'markdown', label: 'Markdown' },
-    { value: 'bash', label: 'Bash' }
-  ];
 
   
   useEffect(() => {
     if (snippetsResponse?.data?.data && id) {
-      const snippet = snippetsResponse.data.data.find((s: Snippet) => s.id === id);
+      const snippet = snippetsResponse.data.data.find((s) => s.id === id);
       
       if (snippet) {
         setFormData({
-          title: `${snippet.language} snippet by ${snippet.user?.username || 'Unknown'}`,
           language: snippet.language,
-          content: snippet.code,
-          description: `Code snippet in ${snippet.language}`
+          content: snippet.code || ''
         });
       } else {
         setErrors(['Post not found']);
@@ -82,19 +57,8 @@ const EditPost: React.FC = () => {
     }
   }, [snippetsResponse, id, error]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-    if (errors.length > 0) {
-      setErrors([]);
-    }
-  };
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const handleSelectChange = (e: any) => {
+  const handleSelectChange = (e: SelectChangeEvent) => {
     const { name, value } = e.target;
     setFormData(prev => ({
       ...prev,
@@ -115,22 +79,10 @@ const EditPost: React.FC = () => {
   const validateForm = () => {
     const newErrors: string[] = [];
     
-    if (!formData.title.trim()) {
-      newErrors.push('Title is required');
-    } else if (formData.title.length < 5) {
-      newErrors.push('Title must be at least 5 characters long');
-    }
-    
     if (!formData.content.trim()) {
       newErrors.push('Code content is required');
     } else if (formData.content.length < 10) {
       newErrors.push('Code content must be at least 10 characters long');
-    }
-    
-    if (!formData.description.trim()) {
-      newErrors.push('Description is required');
-    } else if (formData.description.length < 10) {
-      newErrors.push('Description must be at least 10 characters long');
     }
     
     return newErrors;
@@ -150,22 +102,17 @@ const EditPost: React.FC = () => {
       return;
     }
 
-    setIsSaving(true);
     try {
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      console.log('Post update (mock):', {
+      await updateSnippet({
         id,
         code: formData.content,
         language: formData.language
-      });
+      }).unwrap();
       
-      setErrors(['Post editing is not supported by the API. This is a mock implementation.']);
-    } catch (error) {
-      console.error('Error updating post:', error);
-      setErrors(['Failed to update post. Please try again.']);
-    } finally {
-      setIsSaving(false);
+      navigate(`/post/${id}`);
+    } catch (error: unknown) {
+      const errorMessage = (error as { data?: { message?: string } })?.data?.message || 'Failed to update post. Please try again.';
+      setErrors([errorMessage]);
     }
   };
 
@@ -214,23 +161,6 @@ const EditPost: React.FC = () => {
         <Card elevation={1}>
           <CardContent>
             <Typography variant="h6" component="label" gutterBottom sx={{ fontWeight: 600 }}>
-              Post Title
-            </Typography>
-            <TextField
-              fullWidth
-              id="title"
-              name="title"
-              value={formData.title}
-              onChange={handleChange}
-              placeholder="Enter a descriptive title for your code snippet"
-              variant="outlined"
-            />
-          </CardContent>
-        </Card>
-
-        <Card elevation={1}>
-          <CardContent>
-            <Typography variant="h6" component="label" gutterBottom sx={{ fontWeight: 600 }}>
               Programming Language
             </Typography>
             <FormControl fullWidth>
@@ -242,7 +172,7 @@ const EditPost: React.FC = () => {
                 onChange={handleSelectChange}
                 label="Language"
               >
-                {languages.map((lang) => (
+                {LANGUAGES.map((lang) => (
                   <MenuItem key={lang.value} value={lang.value}>
                     {lang.label}
                   </MenuItem>
@@ -252,24 +182,6 @@ const EditPost: React.FC = () => {
           </CardContent>
         </Card>
 
-        <Card elevation={1}>
-          <CardContent>
-            <Typography variant="h6" component="label" gutterBottom sx={{ fontWeight: 600 }}>
-              Description
-            </Typography>
-            <TextField
-              fullWidth
-              id="description"
-              name="description"
-              value={formData.description}
-              onChange={handleChange}
-              placeholder="Describe what your code does, any requirements, or how to use it"
-              multiline
-              rows={4}
-              variant="outlined"
-            />
-          </CardContent>
-        </Card>
 
         <Card elevation={1}>
           <CardContent>
@@ -317,12 +229,12 @@ const EditPost: React.FC = () => {
           
           <Button
             type="submit"
-            disabled={isSaving}
+            disabled={isUpdating}
             variant="contained"
-            startIcon={isSaving ? <CircularProgress size={16} /> : <SaveIcon />}
+            startIcon={isUpdating ? <CircularProgress size={16} /> : <SaveIcon />}
             size="large"
           >
-            {isSaving ? 'Saving Changes...' : 'Save Changes'}
+            {isUpdating ? 'Saving Changes...' : 'Save Changes'}
           </Button>
         </Box>
       </Box>

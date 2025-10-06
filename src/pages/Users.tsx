@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { useGetUsersQuery, useGetUserStatisticQuery, type User as ApiUser } from '../store/api/apiSlice';
+import { useGetUsersQuery, useGetUserStatisticQuery } from '../store/api/apiSlice';
+import type { ApiUser } from '../types/api';
 import {
   Box,
   Typography,
@@ -21,9 +22,7 @@ import {
 } from '@mui/material';
 import {
   Person as PersonIcon,
-  CalendarToday as CalendarIcon,
   Search as SearchIcon,
-  Email as EmailIcon,
   Code as CodeIcon,
   Comment as CommentIcon,
   ThumbUp as ThumbUpIcon,
@@ -35,15 +34,12 @@ import {
 interface UserData {
   id: string;
   username: string;
-  email: string;
-  createdAt: string;
   postsCount: number;
   commentsCount: number;
   likesReceived: number;
   questionsCount: number;
   answersCount: number;
   role: string;
-  avatar?: string;
 }
 
 const UserCard: React.FC<{ user: UserData }> = ({ user }) => {
@@ -52,8 +48,8 @@ const UserCard: React.FC<{ user: UserData }> = ({ user }) => {
     { skip: !user.id }
   );
 
-  const userWithStats: UserData = React.useMemo(() => {
-    if (userStatisticResponse?.data) {
+  const userWithStats: UserData = useMemo(() => {
+    if (userStatisticResponse?.data?.statistic) {
       const stats = userStatisticResponse.data.statistic;
       return {
         ...user,
@@ -67,13 +63,6 @@ const UserCard: React.FC<{ user: UserData }> = ({ user }) => {
     return user;
   }, [user, userStatisticResponse]);
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
-  };
 
   const getRoleIcon = (role: string) => {
     return role === 'admin' ? <AdminIcon /> : <PersonIcon />;
@@ -105,21 +94,9 @@ const UserCard: React.FC<{ user: UserData }> = ({ user }) => {
                 <AdminIcon fontSize="small" color="error" />
               )}
             </Box>
-            <Box display="flex" alignItems="center" gap={0.5}>
-              <EmailIcon fontSize="small" color="action" />
-              <Typography variant="body2" color="text.secondary">
-                {user.email}
-              </Typography>
-            </Box>
           </Box>
         </Box>
 
-        <Box display="flex" alignItems="center" gap={1} mb={3}>
-          <CalendarIcon fontSize="small" color="action" />
-          <Typography variant="body2" color="text.secondary">
-            Joined {formatDate(user.createdAt)}
-          </Typography>
-        </Box>
 
         {statisticLoading ? (
           <Box display="flex" justifyContent="center" py={2}>
@@ -205,31 +182,29 @@ const UserCard: React.FC<{ user: UserData }> = ({ user }) => {
 };
 
 const Users: React.FC = () => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [sortBy, setSortBy] = useState<'username' | 'posts' | 'comments' | 'likes' | 'questions' | 'answers' | 'joined'>('username');
+  const [searchTerm, setSearchTerm] = useState<string>('');
+  const [sortBy, setSortBy] = useState<'username' | 'posts' | 'comments' | 'likes' | 'questions' | 'answers'>('username');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   
   const { data: usersResponse, isLoading, error } = useGetUsersQuery();
 
-  const users: UserData[] = React.useMemo(() => {
+  const users: UserData[] = useMemo(() => {
     if (usersResponse?.data?.data) {
       return usersResponse.data.data.map((apiUser: ApiUser) => ({
         id: apiUser.id,
         username: apiUser.username,
-        email: `${apiUser.username}@example.com`,
-        createdAt: new Date().toISOString(),
         postsCount: 0,
         commentsCount: 0,
         likesReceived: 0, 
         questionsCount: 0,
         answersCount: 0, 
-        role: apiUser.role
+        role: apiUser.role || 'user'
       }));
     }
     return [];
   }, [usersResponse]);
 
-  const sortedUsers = React.useMemo(() => {
+  const sortedUsers = useMemo(() => {
     return [...users].sort((a, b) => {
       let aValue: string | number;
       let bValue: string | number;
@@ -259,10 +234,6 @@ const Users: React.FC = () => {
           aValue = a.answersCount;
           bValue = b.answersCount;
           break;
-        case 'joined':
-          aValue = new Date(a.createdAt).getTime();
-          bValue = new Date(b.createdAt).getTime();
-          break;
         default:
           aValue = a.username.toLowerCase();
           bValue = b.username.toLowerCase();
@@ -278,8 +249,7 @@ const Users: React.FC = () => {
 
 
   const filteredUsers = sortedUsers.filter(user =>
-    user.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.email.toLowerCase().includes(searchTerm.toLowerCase())
+    user.username.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
 
@@ -300,15 +270,17 @@ const Users: React.FC = () => {
             <Box flex={1}>
               <TextField
                 fullWidth
-                placeholder="Search users by username or email..."
+                placeholder="Search users by username..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <SearchIcon color="action" />
-                    </InputAdornment>
-                  ),
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <SearchIcon color="action" />
+                      </InputAdornment>
+                    ),
+                  },
                 }}
                 size="small"
               />
@@ -327,7 +299,6 @@ const Users: React.FC = () => {
                   <MenuItem value="likes">Likes</MenuItem>
                   <MenuItem value="questions">Questions</MenuItem>
                   <MenuItem value="answers">Answers</MenuItem>
-                  <MenuItem value="joined">Join Date</MenuItem>
                 </Select>
               </FormControl>
               <Button

@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useGetSnippetsQuery, useCreateMarkMutation } from '../store/api/apiSlice';
+import { getLanguageColor } from '../utils';
+import type { Post } from '../types';
 import {
   Box,
   Typography,
@@ -20,28 +22,10 @@ import {
   ThumbUp as ThumbUpIcon,
   ThumbDown as ThumbDownIcon,
   Comment as CommentIcon,
-  Visibility as VisibilityIcon,
   Person as PersonIcon,
   Code as CodeIcon,
 } from '@mui/icons-material';
 
-interface Post {
-  id: string;
-  title: string;
-  content: string;
-  language: string;
-  author: {
-    id: string;
-    username: string;
-  };
-  createdAt: string;
-  likes: number;
-  dislikes: number;
-  commentsCount: number;
-  views: number;
-  isLiked?: boolean;
-  isDisliked?: boolean;
-}
 
 const Home: React.FC = () => {
   const { user } = useAuth();
@@ -52,7 +36,7 @@ const Home: React.FC = () => {
   const [createMark] = useCreateMarkMutation();
 
 
-  const allPosts: Post[] = React.useMemo(() => {
+  const allPosts: Post[] = useMemo(() => {
     if (snippetsResponse?.data?.data) {
       return snippetsResponse.data.data.map((snippet) => {
         const likes = snippet.marks?.filter((mark) => mark.type === 'like').length || 0;
@@ -61,27 +45,27 @@ const Home: React.FC = () => {
         
         return {
           id: snippet.id,
-          title: `${snippet.language} snippet by ${snippet.user?.username || 'Unknown'}`,
-          content: snippet.code,
+          content: snippet.code || '',
           language: snippet.language,
           author: {
-            id: snippet.user?.id || snippet.id,
+            id: snippet.user?.id || '',
             username: snippet.user?.username || 'Unknown'
           },
           createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
           likes,
           dislikes,
           commentsCount,
-          views: Math.floor(Math.random() * 1000),
           isLiked: false,
-          isDisliked: false
+          isDisliked: false,
+          isOwner: snippet.user?.id === user?.id
         };
       });
     }
     return [];
-  }, [snippetsResponse]);
+  }, [snippetsResponse, user]);
 
-  const posts = React.useMemo(() => {
+  const posts = useMemo(() => {
     const startIndex = (currentPage - 1) * 10;
     const endIndex = startIndex + 10;
     return allPosts.slice(0, endIndex);
@@ -125,19 +109,6 @@ const Home: React.FC = () => {
   };
 
 
-  const getLanguageColor = (language: string) => {
-    const colors: { [key: string]: 'primary' | 'secondary' | 'success' | 'warning' | 'error' | 'info' | 'default' } = {
-      typescript: 'primary',
-      javascript: 'warning',
-      python: 'success',
-      css: 'secondary',
-      html: 'error',
-      java: 'error',
-      csharp: 'info',
-      default: 'default'
-    };
-    return colors[language.toLowerCase()] || colors.default;
-  };
 
   if (isLoading && posts.length === 0) {
     return (
@@ -177,19 +148,35 @@ const Home: React.FC = () => {
                 
                 <Box display="flex" justifyContent="space-between" alignItems="flex-start" mb={2}>
                   <Box flex={1}>
-                    <Typography
-                      component={Link}
-                      to={`/post/${post.id}`}
-                      variant="h6"
-                      sx={{
-                        textDecoration: 'none',
-                        color: 'text.primary',
-                        '&:hover': { color: 'primary.main' },
-                        fontWeight: 600,
-                      }}
-                    >
-                      {post.title}
-                    </Typography>
+                    <Box display="flex" alignItems="center" gap={1}>
+                      <Box
+                        sx={{
+                          px: 1.5,
+                          py: 0.5,
+                          borderRadius: 1,
+                          backgroundColor: getLanguageColor(post.language),
+                          color: 'white',
+                          fontSize: '0.75rem',
+                          fontWeight: 600,
+                          textTransform: 'uppercase',
+                        }}
+                      >
+                        {post.language}
+                      </Box>
+                      <Typography
+                        component={Link}
+                        to={`/post/${post.id}`}
+                        variant="h6"
+                        sx={{
+                          textDecoration: 'none',
+                          color: 'text.primary',
+                          '&:hover': { color: 'primary.main' },
+                          fontWeight: 600,
+                        }}
+                      >
+                        {post.author.username}'s {post.language} code snippet
+                      </Typography>
+                    </Box>
                     
                     <Box display="flex" alignItems="center" gap={2} mt={1}>
                       <Box display="flex" alignItems="center" gap={0.5}>
@@ -202,12 +189,6 @@ const Home: React.FC = () => {
                           sx={{ textDecoration: 'none', '&:hover': { color: 'primary.main' } }}
                         >
                           {post.author.username}
-                        </Typography>
-                      </Box>
-                      <Box display="flex" alignItems="center" gap={0.5}>
-                        <VisibilityIcon fontSize="small" color="action" />
-                        <Typography variant="body2" color="text.secondary">
-                          {post.views} views
                         </Typography>
                       </Box>
                     </Box>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { ROUTES } from '../constants';
 import {
   Box,
   Typography,
@@ -28,15 +29,9 @@ const Registration: React.FC = () => {
   const [errors, setErrors] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   
-  const { register, user } = useAuth();
+  const { register } = useAuth();
   const navigate = useNavigate();
 
-  // Redirect if already logged in
-  React.useEffect(() => {
-    if (user) {
-      navigate('/');
-    }
-  }, [user, navigate]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -44,7 +39,6 @@ const Registration: React.FC = () => {
       ...prev,
       [name]: value
     }));
-    // Clear errors when user starts typing
     if (errors.length > 0) {
       setErrors([]);
     }
@@ -92,7 +86,7 @@ const Registration: React.FC = () => {
       errors.push('Password must contain at least one number');
     }
     
-    if (!/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password)) {
+    if (!/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/i.test(password)) {
       errors.push('Password must contain at least one special character');
     }
     
@@ -112,7 +106,7 @@ const Registration: React.FC = () => {
     try {
       const success = await register(formData.username, formData.password, formData.confirmPassword);
       if (success) {
-        navigate('/login');
+        navigate(ROUTES.LOGIN);
       } else {
         setErrors(['Registration failed. Please try again, or check if the API server is running.']);
       }
@@ -184,8 +178,10 @@ const Registration: React.FC = () => {
                 value={formData.username}
                 onChange={handleChange}
                 placeholder="Enter your username"
-                InputProps={{
-                  startAdornment: <PersonIcon sx={{ mr: 1, color: 'action.active' }} />,
+                slotProps={{
+                  input: {
+                    startAdornment: <PersonIcon sx={{ mr: 1, color: 'action.active' }} />,
+                  }
                 }}
               />
 
@@ -200,8 +196,10 @@ const Registration: React.FC = () => {
                 onChange={handleChange}
                 placeholder="Enter your password"
                 helperText="Password must be at least 6 characters with uppercase, lowercase, number, and special character"
-                InputProps={{
-                  startAdornment: <LockIcon sx={{ mr: 1, color: 'action.active' }} />,
+                slotProps={{
+                  input: {
+                    startAdornment: <LockIcon sx={{ mr: 1, color: 'action.active' }} />,
+                  }
                 }}
               />
 
@@ -215,8 +213,10 @@ const Registration: React.FC = () => {
                 value={formData.confirmPassword}
                 onChange={handleChange}
                 placeholder="Confirm your password"
-                InputProps={{
-                  startAdornment: <LockOutlinedIcon sx={{ mr: 1, color: 'action.active' }} />,
+                slotProps={{
+                  input: {
+                    startAdornment: <LockOutlinedIcon sx={{ mr: 1, color: 'action.active' }} />,
+                  }
                 }}
               />
 
@@ -262,7 +262,7 @@ const Registration: React.FC = () => {
 
               <Button
                 component={Link}
-                to="/login"
+                to={ROUTES.LOGIN}
                 fullWidth
                 variant="outlined"
                 size="large"

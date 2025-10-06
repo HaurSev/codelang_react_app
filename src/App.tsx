@@ -5,7 +5,9 @@ import CssBaseline from '@mui/material/CssBaseline'
 import { AuthProvider } from './contexts/AuthContext'
 import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
+import PublicRoute from './components/PublicRoute'
 import { theme } from './theme/theme'
+import { ROUTES } from './constants'
 import { Registration } from './pages/Registration'
 import { Login } from './pages/Login'
 import { Home } from './pages/Home'
@@ -30,28 +32,24 @@ function App() {
         <Router>
           <Routes>
             
-            {/* Public routes */}
-            <Route path="/" element={<Layout><Home /></Layout>} />
-            <Route path="/post/:id" element={<Layout><Post /></Layout>} />
-            <Route path="/question/:id" element={<Layout><ErrorBoundary><Question /></ErrorBoundary></Layout>} />
-            <Route path="/users" element={<Layout><Users /></Layout>} />
-            <Route path="/user/:id" element={<Layout><UserProfile /></Layout>} />
-            <Route path="/questions" element={<Layout><Questions /></Layout>} />
+            <Route path={ROUTES.HOME} element={<Layout><Home /></Layout>} />
+            <Route path={ROUTES.POST_PATTERN} element={<Layout><Post /></Layout>} />
+            <Route path={ROUTES.QUESTION_PATTERN} element={<Layout><ErrorBoundary><Question /></ErrorBoundary></Layout>} />
+            <Route path={ROUTES.USERS} element={<Layout><Users /></Layout>} />
+            <Route path={ROUTES.USER_PATTERN} element={<Layout><UserProfile /></Layout>} />
+            <Route path={ROUTES.QUESTIONS} element={<Layout><Questions /></Layout>} />
             
-            {/* Auth routes - only accessible when not logged in */}
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Registration />} />
+            <Route path={ROUTES.LOGIN} element={<PublicRoute><Login /></PublicRoute>} />
+            <Route path={ROUTES.REGISTRATION} element={<PublicRoute><Registration /></PublicRoute>} />
             
-            {/* Protected routes - only accessible when logged in */}
-            <Route path="/account" element={<ProtectedRoute><Layout><Account /></Layout></ProtectedRoute>} />
-            <Route path="/my-posts" element={<ProtectedRoute><Layout><MyPosts /></Layout></ProtectedRoute>} />
-            <Route path="/create-post" element={<ProtectedRoute><Layout><CreatePost /></Layout></ProtectedRoute>} />
-            <Route path="/edit-post/:id" element={<ProtectedRoute><Layout><EditPost /></Layout></ProtectedRoute>} />
-            <Route path="/create-question" element={<ProtectedRoute><Layout><CreateQuestion /></Layout></ProtectedRoute>} />
-            <Route path="/edit-question/:id" element={<ProtectedRoute><Layout><EditQuestion /></Layout></ProtectedRoute>} />
+            <Route path={ROUTES.ACCOUNT} element={<ProtectedRoute><Layout><Account /></Layout></ProtectedRoute>} />
+            <Route path={ROUTES.MY_POSTS} element={<ProtectedRoute><Layout><MyPosts /></Layout></ProtectedRoute>} />
+            <Route path={ROUTES.CREATE_POST} element={<ProtectedRoute><Layout><CreatePost /></Layout></ProtectedRoute>} />
+            <Route path={ROUTES.EDIT_POST_PATTERN} element={<ProtectedRoute><Layout><EditPost /></Layout></ProtectedRoute>} />
+            <Route path={ROUTES.CREATE_QUESTION} element={<ProtectedRoute><Layout><CreateQuestion /></Layout></ProtectedRoute>} />
+            <Route path={ROUTES.EDIT_QUESTION_PATTERN} element={<ProtectedRoute><Layout><EditQuestion /></Layout></ProtectedRoute>} />
             
-            {/* Catch all route */}
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<Navigate to={ROUTES.HOME} replace />} />
           </Routes>
         </Router>
       </AuthProvider>

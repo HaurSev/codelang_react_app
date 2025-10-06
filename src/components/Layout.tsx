@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { DRAWER_WIDTH, NAV_ITEMS, USER_NAV_ITEMS, ROUTES } from '../constants';
+import { LAYOUT_COLORS, LAYOUT_SPACING, LAYOUT_DIMENSIONS } from '../theme/theme';
 import {
   AppBar,
   Toolbar,
@@ -16,18 +18,11 @@ import {
   Box,
   Button,
   Divider,
-  useTheme,
 } from '@mui/material';
 import {
-  Home as HomeIcon,
-  Person as PersonIcon,
-  Add as AddIcon,
   Logout as LogoutIcon,
-  People as PeopleIcon,
-  Help as HelpIcon,
   Menu as MenuIcon,
   Code as CodeIcon,
-  Description as FileTextIcon,
   AccountCircle as UserIcon,
 } from '@mui/icons-material';
 
@@ -35,12 +30,11 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const theme = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleLogout = () => {
     logout();
-    navigate('/');
+    navigate(ROUTES.HOME);
   };
 
   const handleDrawerToggle = () => {
@@ -49,25 +43,10 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
   const isActive = (path: string) => location.pathname === path;
 
-  const drawerWidth = 280;
-
-  const navItems = [
-    { path: '/', label: 'Home', icon: HomeIcon },
-    { path: '/questions', label: 'Questions', icon: HelpIcon },
-    { path: '/users', label: 'Users', icon: PeopleIcon },
-  ];
-
-  const userNavItems = [
-    { path: '/account', label: 'My Account', icon: PersonIcon },
-    { path: '/my-posts', label: 'My snippets', icon: FileTextIcon },
-    { path: '/create-post', label: 'Post snippet', icon: AddIcon },
-  ];
-
   const drawer = (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      {/* User Profile Section */}
-      <Box sx={{ p: 3, display: 'flex', alignItems: 'center', gap: 2 }}>
-        <Avatar sx={{ bgcolor: 'rgba(255, 255, 255, 0.2)' }}>
+      <Box sx={{ p: LAYOUT_SPACING.userContainerPadding, display: 'flex', alignItems: 'center', gap: LAYOUT_SPACING.userContainerGap }}>
+        <Avatar sx={{ bgcolor: LAYOUT_COLORS.avatar }}>
           <UserIcon />
         </Avatar>
         <Box>
@@ -77,11 +56,10 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         </Box>
       </Box>
       
-      <Divider sx={{ borderColor: 'rgba(255, 255, 255, 0.2)' }} />
+      <Divider sx={{ borderColor: LAYOUT_COLORS.divider }} />
       
-      {/* Navigation Items */}
-      <List sx={{ flex: 1, px: 1 }}>
-        {navItems.map(({ path, label, icon: Icon }) => (
+      <List sx={{ flex: 1, px: LAYOUT_SPACING.listPaddingX }}>
+        {NAV_ITEMS.map(({ path, label, icon: Icon }) => (
           <ListItem key={path} disablePadding>
             <ListItemButton
               component={Link}
@@ -90,14 +68,14 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
               sx={{
                 color: 'white',
                 '&.Mui-selected': {
-                  backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                  backgroundColor: LAYOUT_COLORS.selected,
                 },
                 '&:hover': {
-                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                  backgroundColor: LAYOUT_COLORS.hover,
                 },
               }}
             >
-              <ListItemIcon sx={{ color: 'white', minWidth: 40 }}>
+              <ListItemIcon sx={{ color: 'white', minWidth: LAYOUT_SPACING.iconMinWidth }}>
                 <Icon />
               </ListItemIcon>
               <ListItemText primary={label} />
@@ -107,8 +85,8 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         
         {user && (
           <>
-            <Divider sx={{ borderColor: 'rgba(255, 255, 255, 0.2)', my: 1 }} />
-            {userNavItems.map(({ path, label, icon: Icon }) => (
+            <Divider sx={{ borderColor: LAYOUT_COLORS.divider, my: LAYOUT_SPACING.dividerMargin }} />
+            {USER_NAV_ITEMS.map(({ path, label, icon: Icon }) => (
               <ListItem key={path} disablePadding>
                 <ListItemButton
                   component={Link}
@@ -117,14 +95,14 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                   sx={{
                     color: 'white',
                     '&.Mui-selected': {
-                      backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                      backgroundColor: LAYOUT_COLORS.selected,
                     },
                     '&:hover': {
-                      backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                      backgroundColor: LAYOUT_COLORS.hover,
                     },
                   }}
                 >
-                  <ListItemIcon sx={{ color: 'white', minWidth: 40 }}>
+                  <ListItemIcon sx={{ color: 'white', minWidth: LAYOUT_SPACING.iconMinWidth }}>
                     <Icon />
                   </ListItemIcon>
                   <ListItemText primary={label} />
@@ -138,14 +116,12 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   );
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh' }}>
-      {/* App Bar */}
+    <Box sx={{ display: 'flex', minHeight: LAYOUT_DIMENSIONS.minHeight }}>
       <AppBar
         position="fixed"
         sx={{
-          width: { md: `calc(100% - ${drawerWidth}px)` },
-          ml: { md: `${drawerWidth}px` },
-          zIndex: theme.zIndex.drawer + 1,
+          width: { md: `calc(100% - ${DRAWER_WIDTH}px)` },
+          ml: { md: `${DRAWER_WIDTH}px` },
         }}
       >
         <Toolbar>
@@ -154,19 +130,19 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
             aria-label="open drawer"
             edge="start"
             onClick={handleDrawerToggle}
-            sx={{ mr: 2, display: { md: 'none' } }}
+            sx={{ mr: LAYOUT_SPACING.menuButtonMargin, display: { md: 'none' } }}
           >
             <MenuIcon />
           </IconButton>
           
           <Box sx={{ display: 'flex', alignItems: 'center', flexGrow: 1 }}>
-            <CodeIcon sx={{ mr: 1 }} />
+            <CodeIcon sx={{ mr: LAYOUT_SPACING.iconMargin }} />
             <Typography variant="h6" component="div" sx={{ fontWeight: 'bold' }}>
               CODELANG
             </Typography>
           </Box>
 
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: LAYOUT_SPACING.userContainerGap }}>
             {user ? (
               <>
                 <Typography variant="body2" sx={{ display: { xs: 'none', sm: 'block' } }}>
@@ -177,9 +153,9 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                   onClick={handleLogout}
                   startIcon={<LogoutIcon />}
                   sx={{ 
-                    border: '1px solid rgba(255, 255, 255, 0.3)',
+                    border: `1px solid ${LAYOUT_COLORS.buttonBorder}`,
                     '&:hover': {
-                      border: '1px solid rgba(255, 255, 255, 0.5)',
+                      border: `1px solid ${LAYOUT_COLORS.buttonBorderHover}`,
                     }
                   }}
                 >
@@ -187,15 +163,15 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                 </Button>
               </>
             ) : (
-              <Box sx={{ display: 'flex', gap: 1 }}>
+              <Box sx={{ display: 'flex', gap: LAYOUT_SPACING.buttonGap }}>
                 <Button
                   component={Link}
-                  to="/login"
+                  to={ROUTES.LOGIN}
                   color="inherit"
                   sx={{ 
-                    border: '1px solid rgba(255, 255, 255, 0.3)',
+                    border: `1px solid ${LAYOUT_COLORS.buttonBorder}`,
                     '&:hover': {
-                      border: '1px solid rgba(255, 255, 255, 0.5)',
+                      border: `1px solid ${LAYOUT_COLORS.buttonBorderHover}`,
                     }
                   }}
                 >
@@ -203,13 +179,13 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                 </Button>
                 <Button
                   component={Link}
-                  to="/register"
+                  to={ROUTES.REGISTRATION}
                   variant="contained"
                   sx={{ 
                     backgroundColor: 'white',
                     color: 'primary.main',
                     '&:hover': {
-                      backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                      backgroundColor: LAYOUT_COLORS.registerButtonHover,
                     }
                   }}
                 >
@@ -221,33 +197,30 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         </Toolbar>
       </AppBar>
 
-      {/* Navigation Drawer */}
       <Box
         component="nav"
-        sx={{ width: { md: drawerWidth }, flexShrink: { md: 0 } }}
+        sx={{ width: { md: DRAWER_WIDTH }, flexShrink: { md: 0 } }}
       >
-        {/* Mobile drawer */}
         <Drawer
           variant="temporary"
           open={mobileOpen}
           onClose={handleDrawerToggle}
           ModalProps={{
-            keepMounted: true, // Better open performance on mobile.
+            keepMounted: true,
           }}
           sx={{
             display: { xs: 'block', md: 'none' },
-            '& .MuiDrawer-paper': { boxSizing: 'border-box', width: drawerWidth },
+            '& .MuiDrawer-paper': { boxSizing: 'border-box', width: DRAWER_WIDTH },
           }}
         >
           {drawer}
         </Drawer>
         
-        {/* Desktop drawer */}
         <Drawer
           variant="permanent"
           sx={{
             display: { xs: 'none', md: 'block' },
-            '& .MuiDrawer-paper': { boxSizing: 'border-box', width: drawerWidth },
+            '& .MuiDrawer-paper': { boxSizing: 'border-box', width: DRAWER_WIDTH },
           }}
           open
         >
@@ -255,16 +228,15 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         </Drawer>
       </Box>
 
-      {/* Main content */}
       <Box
         component="main"
         sx={{
           flexGrow: 1,
-          p: 3,
-          width: { md: `calc(100% - ${drawerWidth}px)` },
-          mt: 8, // Account for AppBar height
+          p: LAYOUT_SPACING.mainPadding,
+          width: { md: `calc(100% - ${DRAWER_WIDTH}px)` },
+          mt: LAYOUT_SPACING.mainMarginTop,
           backgroundColor: 'background.default',
-          minHeight: 'calc(100vh - 64px)',
+          minHeight: LAYOUT_DIMENSIONS.mainMinHeight,
         }}
       >
         {children}

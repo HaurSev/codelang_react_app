@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
-import { useGetUserStatisticQuery } from '../store/api/apiSlice';
+import { useGetUserStatisticQuery, useUpdateProfileMutation, useUpdatePasswordMutation, useDeleteUserMutation } from '../store/api/apiSlice';
 import {
   Box,
   Typography,
@@ -14,13 +14,13 @@ import {
 } from '@mui/material';
 import {
   Person as PersonIcon,
-  Email as EmailIcon,
   CalendarToday as CalendarIcon,
   BarChart as BarChartIcon,
   Edit as EditIcon,
   Lock as LockIcon,
   Save as SaveIcon,
   Close as CloseIcon,
+  Delete as DeleteIcon,
 } from '@mui/icons-material';
 
 const Account: React.FC = () => {
@@ -29,11 +29,13 @@ const Account: React.FC = () => {
     user?.id || '',
     { skip: !user?.id }
   );
+  const [updateProfile, { isLoading: isUpdatingProfile }] = useUpdateProfileMutation();
+  const [updatePassword, { isLoading: isUpdatingPassword }] = useUpdatePasswordMutation();
+  const [deleteUser, { isLoading: isDeletingUser }] = useDeleteUserMutation();
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [profileData, setProfileData] = useState({
-    username: user?.username || '',
-    email: user?.email || ''
+    username: user?.username || ''
   });
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
@@ -41,7 +43,6 @@ const Account: React.FC = () => {
     confirmPassword: ''
   });
   const [errors, setErrors] = useState<string[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
 
   const handleProfileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -61,7 +62,6 @@ const Account: React.FC = () => {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
     setErrors([]);
 
     try {
@@ -70,18 +70,17 @@ const Account: React.FC = () => {
         return;
       }
       
-      alert('Profile update is not supported by the API');
+      await updateProfile({ username: profileData.username }).unwrap();
       setIsEditingProfile(false);
-    } catch {
-      setErrors(['Failed to update profile']);
-    } finally {
-      setIsLoading(false);
+      window.location.reload(); 
+    } catch (error: unknown) {
+      const errorMessage = (error as { data?: { message?: string } })?.data?.message || 'Failed to update profile';
+      setErrors([errorMessage]);
     }
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
     setErrors([]);
 
     try {
@@ -101,20 +100,22 @@ const Account: React.FC = () => {
         return;
       }
       
-      alert('Password change is not supported by the API');
+      await updatePassword({
+        oldPassword: passwordData.currentPassword,
+        newPassword: passwordData.newPassword
+      }).unwrap();
+      
       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
       setIsChangingPassword(false);
-    } catch {
-      setErrors(['Failed to change password']);
-    } finally {
-      setIsLoading(false);
+    } catch (error: unknown) {
+      const errorMessage = (error as { data?: { message?: string } })?.data?.message || 'Failed to change password';
+      setErrors([errorMessage]);
     }
   };
 
   const cancelEdit = () => {
     setProfileData({
-      username: user?.username || '',
-      email: user?.email || ''
+      username: user?.username || ''
     });
     setIsEditingProfile(false);
     setErrors([]);
@@ -124,6 +125,24 @@ const Account: React.FC = () => {
     setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
     setIsChangingPassword(false);
     setErrors([]);
+  };
+
+  const handleDeleteAccount = async () => {
+    const confirmText = 'DELETE MY ACCOUNT';
+    const userInput = window.prompt(
+      `⚠️ WARNING: This action cannot be undone!\n\nThis will permanently delete your account and all your data (posts, comments, etc.).\n\nType "${confirmText}" to confirm:`
+    );
+    
+    if (userInput === confirmText) {
+      try {
+        await deleteUser().unwrap();
+        await logout();
+        window.location.href = '/';
+      } catch (error: unknown) {
+        const errorMessage = (error as { data?: { message?: string } })?.data?.message || 'Failed to delete account';
+        setErrors([errorMessage]);
+      }
+    }
   };
 
   const validatePassword = (password: string): string[] => {
@@ -220,24 +239,15 @@ const Account: React.FC = () => {
                     required
                   />
                   
-                  <TextField
-                    label="Email"
-                    name="email"
-                    type="email"
-                    value={profileData.email}
-                    onChange={handleProfileChange}
-                    fullWidth
-                    required
-                  />
 
                   <Box display="flex" gap={2}>
                     <Button
                       type="submit"
-                      disabled={isLoading}
+                      disabled={isUpdatingProfile}
                       variant="contained"
-                      startIcon={isLoading ? <CircularProgress size={16} /> : <SaveIcon />}
+                      startIcon={isUpdatingProfile ? <CircularProgress size={16} /> : <SaveIcon />}
                     >
-                      {isLoading ? 'Saving...' : 'Save Changes'}
+                      {isUpdatingProfile ? 'Saving...' : 'Save Changes'}
                     </Button>
                     <Button
                       type="button"
@@ -263,17 +273,6 @@ const Account: React.FC = () => {
                     </Box>
                   </Box>
                   
-                  <Box display="flex" alignItems="center" gap={2}>
-                    <EmailIcon color="action" />
-                    <Box>
-                      <Typography variant="body2" color="text.secondary">
-                        Email
-                      </Typography>
-                      <Typography variant="h6" sx={{ fontWeight: 500 }}>
-                        {user.email}
-                      </Typography>
-                    </Box>
-                  </Box>
                   
                   <Box display="flex" alignItems="center" gap={2}>
                     <CalendarIcon color="action" />
@@ -344,11 +343,11 @@ const Account: React.FC = () => {
                   <Box display="flex" gap={2}>
                     <Button
                       type="submit"
-                      disabled={isLoading}
+                      disabled={isUpdatingPassword}
                       variant="contained"
-                      startIcon={isLoading ? <CircularProgress size={16} /> : <SaveIcon />}
+                      startIcon={isUpdatingPassword ? <CircularProgress size={16} /> : <SaveIcon />}
                     >
-                      {isLoading ? 'Changing...' : 'Change Password'}
+                      {isUpdatingPassword ? 'Changing...' : 'Change Password'}
                     </Button>
                     <Button
                       type="button"
@@ -419,7 +418,7 @@ const Account: React.FC = () => {
                         Likes Received
                       </Typography>
                       <Typography variant="h4" sx={{ fontWeight: 'bold' }}>
-                        {userStatisticResponse?.data?.statistic?.likesCount || 0}
+                        {userStatisticResponse?.data?.statistic?.likesCount || 0} 
                       </Typography>
                     </Box>
                   </Box>
@@ -447,8 +446,7 @@ const Account: React.FC = () => {
                         Answers Given
                       </Typography>
                       <Typography variant="h4" sx={{ fontWeight: 'bold' }}>
-                        {(userStatisticResponse?.data?.statistic?.correctAnswersCount || 0) + 
-                         (userStatisticResponse?.data?.statistic?.regularAnswersCount || 0)}
+                        {(userStatisticResponse?.data?.statistic?.correctAnswersCount || 0) + (userStatisticResponse?.data?.statistic?.regularAnswersCount || 0)}
                       </Typography>
                     </Box>
                   </Box>
@@ -480,6 +478,27 @@ const Account: React.FC = () => {
                 }}
               >
                 Sign Out
+              </Button>
+              
+              <Button
+                onClick={handleDeleteAccount}
+                disabled={isDeletingUser}
+                variant="contained"
+                color="error"
+                fullWidth
+                startIcon={isDeletingUser ? <CircularProgress size={16} /> : <DeleteIcon />}
+                sx={{ 
+                  mt: 2,
+                  backgroundColor: 'error.main',
+                  '&:hover': {
+                    backgroundColor: 'error.dark',
+                  },
+                  '&:disabled': {
+                    backgroundColor: 'error.light',
+                  }
+                }}
+              >
+                {isDeletingUser ? 'Deleting Account...' : 'Delete Account'}
               </Button>
             </CardContent>
           </Card>

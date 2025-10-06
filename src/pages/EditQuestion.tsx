@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { useGetQuestionsQuery, type Question as ApiQuestion } from '../store/api/apiSlice';
+import { useGetQuestionsQuery, useUpdateQuestionMutation } from '../store/api/apiSlice';
 import {
   Box,
   Typography,
@@ -23,21 +23,23 @@ const EditQuestion: React.FC = () => {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     title: '',
-    content: ''
+    content: '',
+    attachedCode: ''
   });
   const [errors, setErrors] = useState<string[]>([]);
-  const [isSaving, setIsSaving] = useState(false);
 
   const { data: questionsResponse, isLoading, error } = useGetQuestionsQuery();
+  const [updateQuestion, { isLoading: isUpdating }] = useUpdateQuestionMutation();
 
   useEffect(() => {
     if (questionsResponse?.data?.data && id) {
-      const question = questionsResponse.data.data.find((q: ApiQuestion) => q.id === id);
+      const question = questionsResponse.data.data.find((q) => q.id === id);
       
       if (question) {
         setFormData({
           title: question.title,
-          content: question.description
+          content: question.description || '',
+          attachedCode: question.attachedCode || ''
         });
       } else {
         setErrors(['Question not found']);
@@ -53,7 +55,7 @@ const EditQuestion: React.FC = () => {
       ...prev,
       [name]: value
     }));
-    // Clear errors when user starts typing
+    
     if (errors.length > 0) {
       setErrors([]);
     }
@@ -93,22 +95,18 @@ const EditQuestion: React.FC = () => {
       return;
     }
 
-    setIsSaving(true);
     try {
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      console.log('Question update (mock):', {
+      await updateQuestion({
         id,
         title: formData.title,
-        description: formData.content
-      });
+        description: formData.content,
+        attachedCode: formData.attachedCode
+      }).unwrap();
       
-      setErrors(['Question editing is not supported by the API. This is a mock implementation.']);
-    } catch (error) {
-      console.error('Error updating question:', error);
-      setErrors(['Failed to update question. Please try again.']);
-    } finally {
-      setIsSaving(false);
+      navigate(`/question/${id}`);
+    } catch (error: unknown) {
+      const errorMessage = (error as { data?: { message?: string } })?.data?.message || 'Failed to update question. Please try again.';
+      setErrors([errorMessage]);
     }
   };
 
@@ -154,7 +152,7 @@ const EditQuestion: React.FC = () => {
           </Alert>
         )}
 
-        {/* Title */}
+       
         <Card elevation={1}>
           <CardContent>
             <Typography variant="h6" component="label" gutterBottom sx={{ fontWeight: 600 }}>
@@ -176,7 +174,7 @@ const EditQuestion: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* Content */}
+       
         <Card elevation={1}>
           <CardContent>
             <Typography variant="h6" component="label" gutterBottom sx={{ fontWeight: 600 }}>
@@ -200,8 +198,31 @@ const EditQuestion: React.FC = () => {
           </CardContent>
         </Card>
 
+        <Card sx={{ mb: 3 }}>
+          <CardContent>
+            <Typography variant="h6" component="label" gutterBottom sx={{ fontWeight: 600 }}>
+              Attached Code (Optional)
+            </Typography>
+            <TextField
+              fullWidth
+              id="attachedCode"
+              name="attachedCode"
+              value={formData.attachedCode}
+              onChange={handleChange}
+              placeholder="Paste any relevant code here (optional)"
+              multiline
+              rows={6}
+              variant="outlined"
+              sx={{ mb: 1 }}
+            />
+            <Typography variant="body2" color="text.secondary">
+              If your question involves code, paste it here for better context.
+            </Typography>
+          </CardContent>
+        </Card>
 
-        {/* Guidelines */}
+
+       
         <Paper elevation={0} sx={{ p: 3, bgcolor: 'primary.light', color: 'primary.contrastText' }}>
           <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
             Question Guidelines
@@ -222,7 +243,7 @@ const EditQuestion: React.FC = () => {
           </Box>
         </Paper>
 
-        {/* Actions */}
+       
         <Box display="flex" justifyContent="space-between" alignItems="center">
           <Button
             type="button"
@@ -235,12 +256,12 @@ const EditQuestion: React.FC = () => {
           
           <Button
             type="submit"
-            disabled={isSaving}
+            disabled={isUpdating}
             variant="contained"
-            startIcon={isSaving ? <CircularProgress size={16} /> : <SaveIcon />}
+            startIcon={isUpdating ? <CircularProgress size={16} /> : <SaveIcon />}
             size="large"
           >
-            {isSaving ? 'Saving Changes...' : 'Save Changes'}
+            {isUpdating ? 'Saving Changes...' : 'Save Changes'}
           </Button>
         </Box>
       </Box>
